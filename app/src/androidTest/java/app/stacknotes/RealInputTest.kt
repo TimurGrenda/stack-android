@@ -51,6 +51,14 @@ class RealInputTest {
         assertTrue("timed out waiting for: $what", check())
     }
 
+    /** Wait until the on-screen keyboard is up and the note has it; a slow emulator can take seconds. */
+    private fun waitForKeyboard() {
+        waitFor("keyboard shown", timeoutMs = 20_000) {
+            device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
+        }
+        Thread.sleep(800) // let it finish sliding in
+    }
+
     /** Press, hold still, then move to [to] and let go: one continuous touch. Steps are at least 5ms. */
     private fun holdAndDrag(from: Point, to: Point, steps: Int = 120) {
         device.swipe(arrayOf(from, from, to), steps)
@@ -59,7 +67,7 @@ class RealInputTest {
 
     @Test fun writeANewNoteWithTheKeyboard() {
         tap(By.descStartsWith("Write a new note"))
-        Thread.sleep(1200) // the keyboard slides up by itself
+        waitForKeyboard() // it comes up by itself, without tapping the note
         h.shot("01-write-keyboard-open")
         h.shell("input text Oil%sthe%shinges")
         waitFor("typed text") { device.hasObject(By.text("Oil the hinges")) }
@@ -80,7 +88,7 @@ class RealInputTest {
     @Test fun tapANoteToEditItWithTheKeyboard() {
         tap(By.descStartsWith("Top task: Buy wall anchors"))
         find(By.text("Editing the top note. It stays where it is."))
-        Thread.sleep(800)
+        waitForKeyboard()
         // The cursor starts at the end, so typing adds to the note.
         h.shell("input text %s(8%smm)")
         waitFor("typed text") { device.hasObject(By.text("Buy wall anchors (8 mm)")) }
