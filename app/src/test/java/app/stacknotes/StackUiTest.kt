@@ -239,6 +239,56 @@ class StackUiTest {
         shot("7-empty")
     }
 
+    // Russian notes: written in Caveat, since Kalam has no Cyrillic.
+    private fun russian() {
+        store.clearAll()
+        listOf("Купить дюбели для полки", "Повесить полку", "Ответить хозяйке про пятницу", "Убрать верстак", "Распечатать этикетку")
+            .reversed().forEach { store.add(Kind.TASKS, it, onTop = true) }
+        listOf("Ёлочные игрушки — найти коробку", "Зарядить дрель").forEach {
+            store.add(Kind.TASKS, it, onTop = true); store.pop(Kind.TASKS)
+        }
+        store.add(Kind.TASKS, "Mixed: купить HDMI кабель", onTop = false)
+        store.add(Kind.PROJECTS, "Написать маленький Форт", onTop = true)
+    }
+
+    @Test fun cyrillicDesk() {
+        russian()
+        launch()
+        rule.onNodeWithContentDescription("Top task: Купить дюбели для полки. 5 underneath").assertIsDisplayed()
+        shot("8-cyrillic-desk")
+    }
+
+    @Test fun cyrillicSpreadOut() {
+        russian()
+        launch(Start(Tab.DESK, Overlay.FAN))
+        text("Ответить хозяйке про пятницу").assertIsDisplayed()
+        shot("8b-cyrillic-fan")
+    }
+
+    @Test fun cyrillicWriting() {
+        russian()
+        launch(Start(Tab.DESK, Overlay.WRITE))
+        rule.onNodeWithContentDescription("New note").performTextInput("Вернуть Марко стремянку")
+        shot("8c-cyrillic-write")
+        text("Stick on top").performClick()
+        rule.waitForIdle()
+        assertEquals("Вернуть Марко стремянку", store.state.value.tasks.first().text)
+    }
+
+    @Test fun cyrillicDonePileAndBox() {
+        russian()
+        launch(Start(Tab.DESK, Overlay.DONE))
+        text("Ёлочные игрушки — найти коробку").assertIsDisplayed()
+        shot("8d-cyrillic-done")
+    }
+
+    @Test fun cyrillicProjectBox() {
+        russian()
+        launch(Start(Tab.PROJECTS))
+        text("Написать маленький Форт").assertIsDisplayed()
+        shot("8e-cyrillic-projects")
+    }
+
     @Test fun tabsSwitch() {
         launch()
         text("Projects").performClick()

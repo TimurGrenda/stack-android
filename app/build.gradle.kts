@@ -59,6 +59,7 @@ android {
                 // Robolectric downloads the Android framework jar at run time; use the steadier mirror.
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.maxHeapSize = "3g"
+                (project.findProperty("pixelCopy") as String?)?.let { m -> it.systemProperty("robolectric.pixelCopyRenderMode", m) }
             }
         }
     }

@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -58,7 +59,7 @@ fun WriteScreen(
     LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
 
     Column(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val size = noteSizeFor(maxWidth, maxHeight - 32.dp - 90.dp - 24.dp)
             val scale = size.value / 290f
             Column(Modifier.fillMaxSize()) {
@@ -76,7 +77,7 @@ fun WriteScreen(
                         ) {
                             Box(Modifier.fillMaxWidth().height((34 * scale).dp).background(C.NoteBand))
                             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = (26 * scale).dp, vertical = 4.dp)) {
-                                val style = hand((36 * scale).toInt(), C.Ink)
+                                val style = noteHand(draft, 36 * scale, C.Ink)
                                 if (draft.isEmpty()) BasicText("One small thing…", style = style.copy(color = C.Ink.copy(alpha = 0.4f)))
                                 BasicTextField(
                                     value = draft,

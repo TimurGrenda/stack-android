@@ -51,7 +51,7 @@ fun StrokeIcon(path: String, color: Color, size: Dp = 18.dp, stroke: Float = 2f,
     Image(
         painter = rememberVectorPainter(vector),
         contentDescription = null,
-        colorFilter = ColorFilter.tint(color),
+        colorFilter = ColorFilter.tint(color.copy(alpha = color.alpha * LocalContentAlpha.current)),
         modifier = modifier.size(size),
     )
 }

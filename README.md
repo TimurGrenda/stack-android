@@ -35,7 +35,14 @@ The ⋮ menu has the gesture map, a way to bring back the sample notes, and **St
 - **Stack: current project** (2×2): the top project in its box; tap to open the box.
 
 Widgets can only use system fonts, so they use Android's handwriting face (`casual`)
-instead of Kalam.
+instead of Kalam. That face has no Cyrillic, so Russian notes show in the system font there.
+
+### Russian and other Cyrillic notes
+
+Kalam, the design's handwriting font, has no Cyrillic letters. A note that contains any
+Cyrillic is written wholly in **Caveat** instead (scaled ×1.25 to match Kalam's x-height),
+so a note never mixes two hands. Latin-only notes keep Kalam. `CyrillicFontTest` checks the
+fonts' own character maps, and the `8-cyrillic-*` screenshots show every view with Russian notes.
 
 ## Install on a phone
 
@@ -68,5 +75,5 @@ Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK
 | `ui/Reorder.kt` | The lifted-note drag: where it lands, which drop zone it's over |
 | `widget/` | Glance home-screen widgets |
 
-Built with Kotlin, Jetpack Compose and Glance. Fonts: Kalam and Inter, under the SIL Open
+Built with Kotlin, Jetpack Compose and Glance. Fonts: Kalam, Caveat and Inter, under the SIL Open
 Font License (`licenses/`).

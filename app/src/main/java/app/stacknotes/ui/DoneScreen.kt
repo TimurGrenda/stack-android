@@ -123,7 +123,7 @@ fun DoneScreen(
                     )
                     BasicText(
                         d.text,
-                        style = hand(21, C.Ink, lineHeight = 1.1f).copy(textDecoration = TextDecoration.LineThrough),
+                        style = noteHand(d.text, 21f, C.Ink, lineHeight = 1.1f).copy(textDecoration = TextDecoration.LineThrough),
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 14.dp, end = 12.dp, top = 4.dp),
                     )

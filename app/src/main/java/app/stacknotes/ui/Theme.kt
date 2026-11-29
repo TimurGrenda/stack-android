@@ -51,6 +51,11 @@ object Fonts {
         Font(R.font.kalam_regular, FontWeight.Normal),
         Font(R.font.kalam_bold, FontWeight.Bold),
     )
+    /** Kalam has no Cyrillic. Caveat is the closest handwriting face that does, so it stands in for it. */
+    val Caveat = FontFamily(
+        Font(R.font.caveat_regular, FontWeight.Normal),
+        Font(R.font.caveat_bold, FontWeight.Bold),
+    )
     val Inter = FontFamily(
         Font(R.font.inter_regular, FontWeight.Normal),
         Font(R.font.inter_medium, FontWeight.Medium),
@@ -61,6 +66,29 @@ object Fonts {
 
 fun hand(size: Int, color: Color = Color.Unspecified, weight: FontWeight = FontWeight.Normal, lineHeight: Float = 1.12f) =
     TextStyle(fontFamily = Fonts.Kalam, fontSize = size.sp, fontWeight = weight, color = color, lineHeight = lineHeight.em)
+
+private val NeedsCaveat = Regex("[\u0400-\u052F\u1C80-\u1C8F\u2DE0-\u2DFF\uA640-\uA69F]")
+
+/** Caveat is drawn smaller than Kalam; this brings its x-height close to Kalam's. */
+const val CAVEAT_SCALE = 1.25f
+
+/** True when [text] has letters Kalam can't draw (Cyrillic), so the note is written in Caveat. */
+fun needsCaveat(text: String) = NeedsCaveat.containsMatchIn(text)
+
+/**
+ * Handwriting for what people write on notes. Latin text keeps the design's Kalam; text with
+ * Cyrillic is written wholly in Caveat, so one note never mixes two hands. Line height is fixed in sp
+ * so a note keeps its layout whichever face it uses.
+ */
+fun noteHand(text: String, size: Float, color: Color = Color.Unspecified, lineHeight: Float = 1.12f): TextStyle {
+    val caveat = needsCaveat(text)
+    return TextStyle(
+        fontFamily = if (caveat) Fonts.Caveat else Fonts.Kalam,
+        fontSize = (if (caveat) size * CAVEAT_SCALE else size).sp,
+        lineHeight = (size * lineHeight).sp,
+        color = color,
+    )
+}
 
 fun ui(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Color.Unspecified, tracking: TextUnit = TextUnit.Unspecified, lineHeight: Float = 1.35f) =
     TextStyle(fontFamily = Fonts.Inter, fontSize = size.sp, fontWeight = weight, color = color, letterSpacing = tracking, lineHeight = lineHeight.em)

@@ -15,10 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -48,11 +49,14 @@ fun Pill(
     content: @Composable RowScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(height / 2)
+    // Disabled = the whole button at 40%, as in the design. Done with colours, not an alpha layer:
+    // a layer whose alpha flips when the button enables could be left undrawn on some phones.
+    val a = if (enabled) 1f else 0.4f
     Row(
         modifier = modifier
             .height(height)
             .clip(shape)
-            .then(if (filled) Modifier.background(fill) else Modifier.border(1.5.dp, outline, shape))
+            .then(if (filled) Modifier.background(fill.copy(alpha = fill.alpha * a)) else Modifier.border(1.5.dp, outline.copy(alpha = outline.alpha * a), shape))
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -60,17 +64,20 @@ fun Pill(
                 indication = ripple(color = if (filled) C.Ink else C.Text),
                 onClick = onClick,
             )
-            .alpha(if (enabled) 1f else 0.4f)
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentAlpha provides a) { content() }
+    }
 }
+
+/** Dims labels and icons inside a disabled [Pill]. */
+val LocalContentAlpha = compositionLocalOf { 1f }
 
 @Composable
 fun PillLabel(text: String, color: Color) {
-    BasicText(text, style = ui(15, FontWeight.SemiBold, color), maxLines = 1, softWrap = false)
+    BasicText(text, style = ui(15, FontWeight.SemiBold, color.copy(alpha = color.alpha * LocalContentAlpha.current)), maxLines = 1, softWrap = false)
 }
 
 /** A dashed rounded outline, for drop slots, zones and the empty desk. */
