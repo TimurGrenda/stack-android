@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three sticky notes in a pile, the top one tilted. 108dp adaptive canvas, art inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#C8B458" android:pathData="M37,41 L75,41 L75,79 L37,79 Z" />
+    <path android:fillColor="#E0CC6A" android:pathData="M35,38 L73,38 L73,76 L35,76 Z" />
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-6">
+        <path android:fillColor="#F7E27A" android:pathData="M34,33 L72,33 L72,71 L34,71 Z" />
+        <path android:fillColor="#0F3C2D00" android:pathData="M34,33 L72,33 L72,40 L34,40 Z" />
+        <path android:strokeColor="#2B2618" android:strokeWidth="2.6" android:strokeLineCap="round"
+            android:pathData="M41,50 L62,50 M41,57 L57,57" />
+    </group>
+</vector>

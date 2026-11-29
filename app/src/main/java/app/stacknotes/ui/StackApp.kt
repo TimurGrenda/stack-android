@@ -1,0 +1,302 @@
+package app.stacknotes.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import app.stacknotes.data.StackStore
+import app.stacknotes.model.Kind
+import app.stacknotes.model.Removal
+import kotlinx.coroutines.delay
+
+enum class Tab { DESK, PROJECTS }
+enum class Overlay { WRITE, FAN, DONE, HELP }
+
+/** Where the app opens: the design's five starting views. */
+data class Start(val tab: Tab = Tab.DESK, val overlay: Overlay? = null, val draft: String = "")
+
+@Composable
+fun StackApp(
+    store: StackStore,
+    start: Start = Start(),
+    launch: Pair<Int, Start>? = null,
+    now: () -> Long = System::currentTimeMillis,
+) {
+    val state by store.state.collectAsState()
+    var tab by rememberSaveable { mutableStateOf(start.tab) }
+    var overlay by rememberSaveable { mutableStateOf(start.overlay) }
+    var draft by rememberSaveable { mutableStateOf(start.draft) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var snack by remember { mutableStateOf<Removal?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val reorder = remember { ReorderState() }
+    val kind = if (tab == Tab.PROJECTS) Kind.PROJECTS else Kind.TASKS
+
+    // Widget taps re-open the app on a given view.
+    LaunchedEffect(launch?.first) {
+        launch?.second?.let { tab = it.tab; overlay = it.overlay; draft = it.draft }
+    }
+    LaunchedEffect(snack) {
+        if (snack != null) { delay(4500); snack = null }
+    }
+
+    fun closeWrite() { overlay = if (tab == Tab.PROJECTS) Overlay.FAN else null; draft = "" }
+    fun showSnack(r: Removal?) { snack = r }
+
+    reorder.onDrop = { drag, target, zone ->
+        when (zone) {
+            DropZone.DONE -> showSnack(store.remove(drag.kind, drag.id, toDone = true))
+            DropZone.TRASH -> showSnack(store.remove(drag.kind, drag.id, toDone = false))
+            null -> store.moveById(drag.kind, drag.id, target)
+        }
+        if (drag.fromDesk) overlay = null
+    }
+
+    BackHandler(enabled = overlay != null || tab == Tab.PROJECTS) {
+        when {
+            reorder.active != null -> Unit
+            overlay == Overlay.WRITE -> closeWrite()
+            overlay != null -> overlay = null
+            else -> tab = Tab.DESK
+        }
+    }
+
+    val density = LocalDensity.current
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(C.Desk)
+            // One tracker at the root follows a lifted note, wherever the press started.
+            .pointerInput(reorder) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                        val drag = reorder.active ?: continue
+                        val c = ev.changes.firstOrNull { it.id == drag.pointer } ?: continue
+                        reorder.pointer = c.position
+                        reorder.recompute(density.density)
+                        c.consume()
+                        if (!c.pressed) reorder.finish()
+                    }
+                }
+            },
+    ) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            AppBar(
+                tab = tab,
+                onTab = { tab = it; overlay = null },
+                onHelp = { overlay = Overlay.HELP },
+                onRestore = { store.restoreSamples(); snack = null },
+                onClear = { confirmClear = true },
+            )
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                val list = state.list(kind)
+                when (overlay) {
+                    null -> if (tab == Tab.DESK) {
+                        DeskScreen(
+                            list = list,
+                            doneCount = state.doneTasks.size,
+                            reorder = reorder,
+                            onPop = { showSnack(store.pop(Kind.TASKS)) },
+                            onTuck = { store.tuck(Kind.TASKS) },
+                            onWrite = { draft = ""; overlay = Overlay.WRITE },
+                            onFan = { overlay = Overlay.FAN },
+                            onDone = { query = ""; overlay = Overlay.DONE },
+                            onLift = { overlay = Overlay.FAN },
+                        )
+                    } else {
+                        ProjectsScreen(
+                            list = list,
+                            doneCount = state.doneProjects.size,
+                            onOpenBox = { overlay = Overlay.FAN },
+                            onFinish = { showSnack(store.pop(Kind.PROJECTS)) },
+                            onDone = { query = ""; overlay = Overlay.DONE },
+                        )
+                    }
+                    Overlay.WRITE -> WriteScreen(
+                        list = list,
+                        kind = kind,
+                        draft = draft,
+                        onDraft = { draft = it.take(60) },
+                        onCancel = { closeWrite() },
+                        onStick = { onTop -> store.add(kind, draft, onTop); closeWrite() },
+                    )
+                    Overlay.FAN -> FanScreen(
+                        list = list,
+                        kind = kind,
+                        reorder = reorder,
+                        onMove = { from, to -> store.move(kind, from, to) },
+                        onRemove = { id, toDone -> showSnack(store.remove(kind, id, toDone)) },
+                        onAdd = { draft = ""; overlay = Overlay.WRITE },
+                        onClose = { overlay = null },
+                    )
+                    Overlay.DONE -> DoneScreen(
+                        items = state.done(kind),
+                        kind = kind,
+                        query = query,
+                        onQuery = { query = it },
+                        now = now,
+                        onCopy = { draft = it.text; overlay = Overlay.WRITE },
+                        onClose = { overlay = null },
+                    )
+                    Overlay.HELP -> GesturesScreen(onClose = { overlay = null })
+                }
+            }
+        }
+
+        val current = snack
+        if (current != null && overlay != Overlay.WRITE && overlay != Overlay.DONE && overlay != Overlay.HELP && reorder.active == null) {
+            val bottom = when {
+                overlay == null && tab == Tab.DESK -> 212.dp
+                overlay == Overlay.FAN -> 100.dp
+                else -> 24.dp
+            }
+            Column(Modifier.align(Alignment.BottomCenter)) {
+                Snack(
+                    text = (if (current.toDone) "Done: " else "Thrown away: ") + current.item.text,
+                    onUndo = { store.undo(current); snack = null },
+                )
+                Spacer(Modifier.height(bottom))
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            }
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            containerColor = C.Raised,
+            title = { Text("Start fresh?", style = hand(28, C.Text)) },
+            text = { Text("This clears every task, project and done pile.", style = ui(15, color = C.Muted)) },
+            confirmButton = {
+                TextButton(onClick = { store.clearAll(); snack = null; overlay = null; confirmClear = false }) {
+                    Text("Clear everything", style = ui(15, FontWeight.SemiBold, C.Trash))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Keep", style = ui(15, FontWeight.SemiBold, C.Text)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore: () -> Unit, onClear: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText("stack", style = hand(28, C.Note, FontWeight.Bold, lineHeight = 1f))
+        Row(
+            Modifier.clip(RoundedCornerShape(24.dp)).background(C.Raised).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TabButton("Tasks", tab == Tab.DESK) { onTab(Tab.DESK) }
+            TabButton("Projects", tab == Tab.PROJECTS) { onTab(Tab.PROJECTS) }
+        }
+        Box {
+            IconTap(onClick = { menu = true }, label = "More options") {
+                StrokeIcon(Paths.More, C.Text, size = 22.dp, stroke = 2.4f)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = C.Raised) {
+                DropdownMenuItem(text = { Text("How it works", style = ui(15, color = C.Text)) }, onClick = { menu = false; onHelp() })
+                DropdownMenuItem(text = { Text("Bring back the sample notes", style = ui(15, color = C.Text)) }, onClick = { menu = false; onRestore() })
+                DropdownMenuItem(text = { Text("Start fresh…", style = ui(15, color = C.Trash)) }, onClick = { menu = false; onClear() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabButton(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(40.dp)
+            .defaultMinSize(minWidth = 84.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) C.Note else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(label, style = ui(14, FontWeight.SemiBold, if (selected) C.Desk else C.Text))
+    }
+}
+
+@Composable
+private fun Snack(text: String, onUndo: () -> Unit) {
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
+            .shadow(12.dp, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(C.Snack)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text,
+            style = ui(14, FontWeight.Medium, C.Desk),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onUndo).padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) { BasicText("Undo", style = ui(14, FontWeight.Bold, C.SnackAction)) }
+    }
+}

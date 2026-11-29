@@ -1,0 +1,72 @@
+# Stack
+
+A to-do app for Android that works like a pile of sticky notes. You only ever see the
+note on top. Finish it and fling it onto the done pile; anything urgent gets stuck on top.
+Projects live in a separate cardboard box, where only the top one shows.
+
+| Desk | Writing a note | Spread out | Project box | Done pile |
+|---|---|---|---|---|
+| ![](screenshots/1-desk.png) | ![](screenshots/2-write.png) | ![](screenshots/3-fan.png) | ![](screenshots/4-projects.png) | ![](screenshots/5-done.png) |
+
+The screenshots are rendered by the UI tests (`StackUiTest`) on a 390×844dp phone, the
+same frame as the design.
+
+## Handling the stack
+
+Every gesture has a visible button too, so nothing depends on knowing it.
+
+| Gesture | Does |
+|---|---|
+| Tap the pad | Write a note, then **Stick on top** or **Tuck under** the whole stack |
+| Fling the top note sideways | Done: it goes on the done pile (Undo in the snackbar) |
+| Hold the top note | Lift it into the spread-out stack and drop it anywhere |
+| Hold a note in **Spread out**, or grab its handle | Drag to reorder; drop on **Done** or **Throw away** |
+| Hold **Hold to open the box** for 0.7 s | Open the project box to reorder projects |
+| Tap the done pile | Search finished notes, copy one back onto the stack |
+
+TalkBack users get the same actions as custom accessibility actions on each note
+(Move up, Move down, Move to top, Done, Throw away), and the box opens with a single tap.
+
+The ⋮ menu has the gesture map, a way to bring back the sample notes, and **Start fresh**.
+
+### Home-screen widgets
+
+- **Stack: top task** (2×2): the top task with a Done button and a + to write a new one.
+- **Stack: current project** (2×2): the top project in its box; tap to open the box.
+
+Widgets can only use system fonts, so they use Android's handwriting face (`casual`)
+instead of Kalam.
+
+## Install on a phone
+
+Every push to `main` runs the tests, builds a debug APK, and publishes it as the
+**latest** pre-release (Releases → Latest build → `stack.apk`). The same APK is also
+attached to each workflow run as `stack-debug-apk`.
+
+Open the APK on the phone and allow installs from that source. All builds are signed
+with the debug key in `app/debug.keystore`, so a new build installs over the old one
+and keeps your notes.
+
+## Build locally
+
+Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK or put
+`sdk.dir=...` in `local.properties`.
+
+```bash
+./gradlew :app:testDebugUnitTest    # model, storage and UI tests; writes screenshots/
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Code map
+
+| Path | What |
+|---|---|
+| `model/StackState.kt` | The piles and every operation on them (pure, unit-tested) |
+| `data/StackRepository.kt` | Single source of truth for the app and widgets; saves JSON to app storage |
+| `ui/StackApp.kt` | App bar, navigation between views, snackbar, the drag tracker |
+| `ui/DeskScreen.kt`, `WriteScreen.kt`, `FanScreen.kt`, `ProjectsScreen.kt`, `DoneScreen.kt`, `GesturesScreen.kt` | One file per view in the design |
+| `ui/Reorder.kt` | The lifted-note drag: where it lands, which drop zone it's over |
+| `widget/` | Glance home-screen widgets |
+
+Built with Kotlin, Jetpack Compose and Glance. Fonts: Kalam and Inter, under the SIL Open
+Font License (`licenses/`).
