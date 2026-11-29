@@ -3,6 +3,12 @@ package app.stacknotes.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -50,6 +56,7 @@ object WidgetText {
         maxHeightDp: Float = Float.MAX_VALUE,
         lineHeightSp: Float = sizeSp * 1.12f,
         letterSpacingEm: Float = 0f,
+        fadeOverflow: Boolean = false,
     ): Rendered {
         val dm = context.resources.displayMetrics
         val (tf, size) = resolve(context, face, sizeSp)
@@ -63,7 +70,9 @@ object WidgetText {
         val maxW = max(1, (maxWidthDp * dm.density).toInt())
         val maxLines = if (maxHeightDp == Float.MAX_VALUE) Int.MAX_VALUE
         else max(1, ((maxHeightDp * dm.density) / lineHeightPx).toInt())
-        val width = min(maxW, ceil(Layout.getDesiredWidth(text, paint)).toInt().coerceAtLeast(1))
+        val desired = ceil(Layout.getDesiredWidth(text, paint)).toInt().coerceAtLeast(1)
+        if (fadeOverflow) return renderFaded(text, paint, desired, maxW, lineHeightPx, dm.density)
+        val width = min(maxW, desired)
         val fm = paint.fontMetrics
         // Fixed line height, as in the app: extra spacing = wanted line height - the font's own.
         val extra = lineHeightPx - (fm.descent - fm.ascent)
@@ -77,6 +86,26 @@ object WidgetText {
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         layout.draw(Canvas(bmp))
         return Rendered(bmp, width / dm.density, height / dm.density)
+    }
+
+    /** One line; if it is too long it runs to the edge and fades out over the last 28dp. */
+    private fun renderFaded(text: String, paint: TextPaint, desired: Int, maxW: Int, lineHeightPx: Float, density: Float): Rendered {
+        val width = min(maxW, desired)
+        val height = ceil(lineHeightPx).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val fm = paint.fontMetrics
+        val baseline = (height - (fm.descent - fm.ascent)) / 2f - fm.ascent
+        canvas.drawText(text, 0f, baseline, paint)
+        if (desired > maxW) {
+            val fade = 28f * density
+            val mask = Paint().apply {
+                shader = LinearGradient(width - fade, 0f, width.toFloat(), 0f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            }
+            canvas.drawRect(width - fade, 0f, width.toFloat(), height.toFloat(), mask)
+        }
+        return Rendered(bmp, width / density, height / density)
     }
 
     class Rendered(val bitmap: Bitmap, val widthDp: Float, val heightDp: Float)

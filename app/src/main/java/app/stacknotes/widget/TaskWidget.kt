@@ -54,10 +54,11 @@ internal fun WidgetLabel(
     maxHeightDp: Float = Float.MAX_VALUE,
     lineHeightSp: Float = sizeSp * 1.12f,
     letterSpacingEm: Float = 0f,
+    fadeOverflow: Boolean = false,
     modifier: GlanceModifier = GlanceModifier,
 ) {
     if (text.isEmpty()) return
-    val r = WidgetText.render(LocalContext.current, text, face, sizeSp, color.toArgb(), maxWidthDp, maxHeightDp, lineHeightSp, letterSpacingEm)
+    val r = WidgetText.render(LocalContext.current, text, face, sizeSp, color.toArgb(), maxWidthDp, maxHeightDp, lineHeightSp, letterSpacingEm, fadeOverflow)
     Image(
         provider = ImageProvider(r.bitmap),
         contentDescription = text,

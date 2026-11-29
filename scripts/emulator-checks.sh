@@ -5,6 +5,16 @@ set -u
 OUT=emulator-output
 mkdir -p "$OUT"
 
+# Let Android finish starting up: right after boot it is often too busy to answer, and shows
+# "Process system isn't responding", which then swallows every real tap and key press.
+adb wait-for-device
+adb shell 'while [ "$(getprop init.svc.bootanim)" != "stopped" ]; do sleep 2; done'
+sleep 45
+# Don't show crash / not-responding dialogs during the run, and wake and unlock the screen.
+adb shell settings put global hide_error_dialogs 1
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell input keyevent 82
+
 # Show the on-screen keyboard even though the emulator has a hardware keyboard.
 adb shell settings put secure show_ime_with_hard_keyboard 1
 

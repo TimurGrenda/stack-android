@@ -1,9 +1,11 @@
 package app.stacknotes.widget
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -30,11 +32,15 @@ import app.stacknotes.MainActivity
 import app.stacknotes.data.StackRepository
 
 private val BoxBrown = Color(0xFFB48A5E)
+private val BoxRim = Color(0xFFA57C51)
 private val BoxWell = Color(0xFF3A2A1A)
 private val BoxInk = Color(0xFF2E2010)
 private val BoxEmpty = Color(0xFFCDBFA8)
 
-/** 2×2: the cardboard box with only the top project showing. Tapping opens the project box. */
+/**
+ * 2×1: the cardboard box with only the top project showing, on one line that fades out when it is
+ * too long. Resized taller, the note gets room to wrap. Tapping opens the project box.
+ */
 class ProjectWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
@@ -42,51 +48,60 @@ class ProjectWidget : GlanceAppWidget() {
         val repo = StackRepository.get(context)
         provideContent {
             val state by repo.state.collectAsState()
-            val size = LocalSize.current
             val projects = state.projects
-            val top = projects.firstOrNull()?.text
-            val more = if (projects.size > 1) "${projects.size - 1} more" else ""
-            val compact = size.height.value < 110f
+            Content(
+                context = context,
+                size = LocalSize.current,
+                top = projects.firstOrNull()?.text,
+                more = if (projects.size > 1) "${projects.size - 1} more" else "",
+            )
+        }
+    }
+
+    @Composable
+    private fun Content(context: Context, size: DpSize, top: String?, more: String) {
+        val tall = size.height.value >= 110f
+        // The 3dp rim (the design's inset shadow) is the outer box's colour showing round the inner one.
+        Box(
+            GlanceModifier
+                .fillMaxSize()
+                .cornerRadius(18.dp)
+                .background(BoxRim)
+                .padding(3.dp)
+                .clickable(actionStartActivity(MainActivity.intent(context, MainActivity.START_PROJECTS)))
+                .semantics {
+                    contentDescription = if (top != null) "Stack: current project, $top. Opens the project box." else "Project box is empty"
+                },
+        ) {
             Column(
-                GlanceModifier
-                    .fillMaxSize()
-                    .cornerRadius(if (compact) 16.dp else 20.dp)
-                    .background(BoxBrown)
-                    .padding(if (compact) 8.dp else 12.dp)
-                    .clickable(actionStartActivity(MainActivity.intent(context, MainActivity.START_PROJECTS)))
-                    .semantics {
-                        contentDescription = if (top != null) "Current project, $top. Opens the project box." else "Project box is empty"
-                    },
+                GlanceModifier.fillMaxSize().cornerRadius(15.dp).background(BoxBrown)
+                    .padding(start = 5.dp, end = 5.dp, top = 4.dp, bottom = 5.dp),
             ) {
-                val pad = if (compact) 8f else 12f
-                val innerW = size.width.value - 2 * pad
-                Row(GlanceModifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    WidgetLabel("PROJECT", WidgetText.Face.INTER_BOLD, 10f, BoxInk, innerW / 2, letterSpacingEm = 0.12f)
+                val innerW = size.width.value - 6f - 10f
+                Row(GlanceModifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WidgetLabel("PROJECT", WidgetText.Face.INTER_BOLD, 9f, BoxInk, innerW / 2, lineHeightSp = 12f, letterSpacingEm = 0.12f)
                     Spacer(GlanceModifier.defaultWeight())
-                    WidgetLabel(more, WidgetText.Face.INTER_SEMIBOLD, 10f, BoxInk, innerW / 2)
+                    WidgetLabel(more, WidgetText.Face.INTER_SEMIBOLD, 9f, BoxInk, innerW / 2, lineHeightSp = 12f, letterSpacingEm = 0.02f)
                 }
-                Spacer(GlanceModifier.height(if (compact) 4.dp else 8.dp))
-                // The dark inside of the box, with the top project's note in it.
-                val wellPad = if (compact) 4f else 8f
-                val notePadH = if (compact) 8f else 10f
-                val notePadV = if (compact) 2f else 8f
-                val textW = innerW - 2 * wellPad - 2 * notePadH
-                val headerH = if (compact) 16f else 22f
-                val textH = (size.height.value - 2 * pad - headerH - 2 * wellPad - 2 * notePadV).coerceAtLeast(18f)
-                Box(
-                    GlanceModifier.defaultWeight().fillMaxWidth().cornerRadius(4.dp).background(BoxWell).padding(wellPad.dp),
-                ) {
+                Spacer(GlanceModifier.height(4.dp))
+                Box(GlanceModifier.defaultWeight().fillMaxWidth().cornerRadius(8.dp).background(BoxWell).padding(5.dp)) {
                     if (top != null) {
                         Box(
-                            GlanceModifier.fillMaxSize().cornerRadius(2.dp).background(NoteYellow)
-                                .padding(horizontal = notePadH.dp, vertical = notePadV.dp),
-                            contentAlignment = if (compact) Alignment.CenterStart else Alignment.TopStart,
+                            GlanceModifier.fillMaxSize().cornerRadius(4.dp).background(NoteYellow)
+                                .padding(horizontal = 10.dp, vertical = if (tall) 8.dp else 0.dp),
+                            contentAlignment = if (tall) Alignment.TopStart else Alignment.CenterStart,
                         ) {
-                            WidgetLabel(top, WidgetText.Face.HAND, if (compact) 17f else 20f, NoteInk, textW, textH, lineHeightSp = if (compact) 19f else 22f)
+                            val textW = innerW - 10f - 20f
+                            if (tall) {
+                                val textH = size.height.value - 6f - 9f - 12f - 4f - 10f - 16f
+                                WidgetLabel(top, WidgetText.Face.HAND, 20f, NoteInk, textW, textH, lineHeightSp = 22f)
+                            } else {
+                                WidgetLabel(top, WidgetText.Face.HAND, 18f, NoteInk, textW, lineHeightSp = 18f * 1.3f, fadeOverflow = true)
+                            }
                         }
                     } else {
                         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            WidgetLabel("Box is empty", WidgetText.Face.HAND, if (compact) 14f else 17f, BoxEmpty, innerW - 2 * wellPad)
+                            WidgetLabel("Box is empty", WidgetText.Face.HAND, 15f, BoxEmpty, innerW - 10f)
                         }
                     }
                 }

@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -99,6 +100,7 @@ fun DeskScreen(
     onFan: () -> Unit,
     onDone: () -> Unit,
     onLift: () -> Unit,
+    onEdit: (Note) -> Unit,
 ) {
     val n = list.size
     val density = LocalDensity.current
@@ -110,6 +112,7 @@ fun DeskScreen(
     var tilt by remember { mutableFloatStateOf(0f) } // extra rotation while flung
     val pop by rememberUpdatedState(onPop)
     val lift by rememberUpdatedState(onLift)
+    val edit by rememberUpdatedState(onEdit)
     val top by rememberUpdatedState(list.firstOrNull())
     val past = abs(dx) > 110f
 
@@ -158,10 +161,11 @@ fun DeskScreen(
                                         awaitEachGesture {
                                             val down = awaitFirstDown()
                                             // Hold still: lift the note into the spread-out stack.
+                                            var tapped = false
                                             val still = withTimeoutOrNull(380) {
                                                 while (true) {
                                                     val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
-                                                    if (!c.pressed) return@withTimeoutOrNull false
+                                                    if (!c.pressed) { tapped = true; return@withTimeoutOrNull false }
                                                     if ((c.position - down.position).getDistance() > slop) return@withTimeoutOrNull true
                                                 }
                                                 @Suppress("UNREACHABLE_CODE") false
@@ -173,6 +177,8 @@ fun DeskScreen(
                                                 reorder.begin(t.id, Kind.TASKS, down.id, Offset(notePos[0], notePos[1]) + down.position, 0, fromDesk = true)
                                                 return@awaitEachGesture
                                             }
+                                            // A quick tap: rewrite the note in place.
+                                            if (tapped) { t?.let(edit); return@awaitEachGesture }
                                             if (still != true) return@awaitEachGesture
                                             // Dragging: follow the finger, fling sideways to finish.
                                             var x = 0f
@@ -190,6 +196,7 @@ fun DeskScreen(
                                     }
                                     .semantics(mergeDescendants = true) {
                                         contentDescription = "Top task: ${note.text}. ${underLabel(n)}"
+                                        onClick("Edit") { onEdit(note); true }
                                         customActions = listOf(
                                             CustomAccessibilityAction("Done") { onPop(); true },
                                             CustomAccessibilityAction("Tuck under") { onTuck(); true },
@@ -218,7 +225,7 @@ fun DeskScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     BasicText(
-                        if (past) "Let go to mark it done" else "Fling sideways — done  ·  Hold — move it",
+                        if (past) "Let go to mark it done" else "Tap — edit  ·  Fling — done  ·  Hold — move",
                         style = ui(13, FontWeight.Medium, if (past) C.Note else C.Muted),
                         modifier = Modifier.height(18.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     )

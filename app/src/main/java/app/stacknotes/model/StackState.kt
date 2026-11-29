@@ -87,6 +87,19 @@ object StackOps {
         return move(state, kind, from, to.coerceIn(0, (state.list(kind).size - 1).coerceAtLeast(0)))
     }
 
+    /** Rewrite a note in place; it keeps its position. Blank text is ignored (the screen asks first). */
+    fun edit(state: StackState, kind: Kind, id: Long, text: String): StackState {
+        val t = cleanText(text)
+        if (t.isEmpty() || state.list(kind).none { it.id == id }) return state
+        return state.withList(kind, state.list(kind).map { if (it.id == id) it.copy(text = t) else it })
+    }
+
+    /** Delete a note from a done pile for good. */
+    fun deleteDone(state: StackState, kind: Kind, id: Long): StackState {
+        if (state.done(kind).none { it.id == id }) return state
+        return state.withDone(kind, state.done(kind).filterNot { it.id == id })
+    }
+
     /** Stick a new note on top ([onTop]) or tuck it under the whole stack. Blank text is ignored. */
     fun add(state: StackState, kind: Kind, text: String, onTop: Boolean): StackState {
         val t = cleanText(text)

@@ -50,8 +50,19 @@ class DeviceTest {
     private val repo = StackRepository.get(context)
 
     @Before fun freshStack() {
+        dismissSystemDialogs()
         repo.restoreSamples()
         rule.waitForIdle()
+    }
+
+    /** A slow emulator can show "… isn't responding"; it covers the app and eats real touches. */
+    private fun dismissSystemDialogs() {
+        repeat(5) {
+            val wait = device.findObject(By.text(Pattern.compile("(?i)wait"))) ?: return
+            if (device.findObject(By.textContains("isn't responding")) == null) return
+            wait.click()
+            Thread.sleep(1000)
+        }
     }
 
     // ---- helpers ----
@@ -60,7 +71,14 @@ class DeviceTest {
         rule.waitForIdle()
         device.waitForIdle()
         Thread.sleep(400)
-        val bmp = instrumentation.uiAutomation.takeScreenshot()
+        // takeScreenshot can come back empty while the system is busy; try again.
+        var bmp: Bitmap? = null
+        for (attempt in 1..4) {
+            bmp = instrumentation.uiAutomation.takeScreenshot()
+            if (bmp != null) break
+            Thread.sleep(700)
+        }
+        checkNotNull(bmp) { "no screenshot for $name" }
         TestStorage().openOutputFile("$name.png").use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return bmp
     }
@@ -103,6 +121,20 @@ class DeviceTest {
         rule.waitForIdle()
         assertEquals("Oil the hinges", repo.state.value.tasks.first().text)
         shot("03-after-stick-on-top")
+    }
+
+    @Test fun a2_tapToEditWithTheRealKeyboard() {
+        val note = bounds(rule.onNodeWithContentDescription("Top task: Buy wall anchors. 9 underneath")).point()
+        device.click(note.x, note.y)
+        Thread.sleep(1500) // keyboard slides up
+        rule.onNodeWithText("Editing the top note. It stays where it is.").assertIsDisplayed()
+        // The cursor starts at the end, so typing adds to the note.
+        shell("input text %s(8%smm)")
+        Thread.sleep(800)
+        shot("04-edit-keyboard")
+        rule.onNode(hasText("Save") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        assertEquals("Buy wall anchors (8 mm)", repo.state.value.tasks.first().text)
     }
 
     @Test fun b_tourOfEveryView() {

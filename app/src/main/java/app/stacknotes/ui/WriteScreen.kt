@@ -24,7 +24,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -43,7 +48,10 @@ import app.stacknotes.model.Kind
 import app.stacknotes.model.Note
 import app.stacknotes.model.StackState
 
-/** Writing a new note: it hovers over the stack until you stick it on top or tuck it under. */
+/**
+ * Writing a new note: it hovers over the stack until you stick it on top or tuck it under.
+ * With [editIndex] set, it rewrites the note at that position instead, and it stays where it is.
+ */
 @Composable
 fun WriteScreen(
     list: List<Note>,
@@ -52,11 +60,25 @@ fun WriteScreen(
     onDraft: (String) -> Unit,
     onCancel: () -> Unit,
     onStick: (onTop: Boolean) -> Unit,
+    editIndex: Int? = null,
+    onSave: () -> Unit = {},
     autoFocus: Boolean = true,
 ) {
     val focus = remember { FocusRequester() }
+    val editing = editIndex != null
     val ready = draft.isNotBlank()
+    // The cursor starts at the end, so editing continues where the note leaves off.
+    var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
+    if (field.text != draft) field = TextFieldValue(draft, TextRange(draft.length))
     LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
+    // The pile under the note: the rest of the stack, without the note being edited.
+    val under = if (editing) list.filterIndexed { i, _ -> i != editIndex } else list
+    val label = when {
+        editing && kind == Kind.PROJECTS -> "Edit project"
+        editing -> "Edit note"
+        kind == Kind.PROJECTS -> "New project"
+        else -> "New note"
+    }
 
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
@@ -66,7 +88,7 @@ fun WriteScreen(
                 Spacer(Modifier.height(32.dp))
                 Box(Modifier.fillMaxWidth().height(size + 84.dp), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.padding(top = 40.dp).size(size)) {
-                        UnderPile(list.size, size)
+                        UnderPile(under.size, size)
                         Column(
                             Modifier
                                 .offset(y = (-14).dp)
@@ -80,15 +102,19 @@ fun WriteScreen(
                                 val style = hand(36 * scale, C.Ink)
                                 if (draft.isEmpty()) BasicText("One small thing…", style = style.copy(color = C.Ink.copy(alpha = 0.4f)))
                                 BasicTextField(
-                                    value = draft,
-                                    onValueChange = { onDraft(it.replace('\n', ' ').take(StackState.MAX_TEXT)) },
+                                    value = field,
+                                    onValueChange = {
+                                        val text = it.text.replace('\n', ' ').take(StackState.MAX_TEXT)
+                                        field = it.copy(text = text)
+                                        if (text != draft) onDraft(text)
+                                    },
                                     textStyle = style,
                                     cursorBrush = SolidColor(C.Ink),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .focusRequester(focus)
-                                        .semantics { contentDescription = if (kind == Kind.PROJECTS) "New project" else "New note" },
+                                        .semantics { contentDescription = label },
                                 )
                             }
                             BasicText(
@@ -100,7 +126,11 @@ fun WriteScreen(
                     }
                 }
                 BasicText(
-                    list.firstOrNull()?.let { "On top of “${it.text}”, or tucked under all ${list.size}" } ?: "Starts a fresh stack",
+                    when {
+                        editIndex == 0 -> "Editing the top note. It stays where it is."
+                        editIndex != null -> "Editing note ${editIndex + 1} of ${list.size}. It stays where it is."
+                        else -> list.firstOrNull()?.let { "On top of “${it.text}”, or tucked under all ${list.size}" } ?: "Starts a fresh stack"
+                    },
                     style = ui(13, color = C.Muted).copy(textAlign = TextAlign.Center),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 )
@@ -110,15 +140,21 @@ fun WriteScreen(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Pill(onClick = onCancel, modifier = Modifier.weight(0.9f), outline = androidx.compose.ui.graphics.Color.Transparent) {
-                PillLabel("Cancel", C.Text)
-            }
-            Pill(onClick = { onStick(false) }, enabled = ready, modifier = Modifier.weight(1.15f), gap = 6.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) {
-                StrokeIcon(Paths.TuckUnder, C.Text, size = 16.dp)
-                PillLabel("Tuck under", C.Text)
-            }
-            Pill(onClick = { onStick(true) }, enabled = ready, filled = true, modifier = Modifier.weight(1.25f)) {
-                PillLabel("Stick on top", C.Desk)
+            if (editing) {
+                // Saving an empty note asks whether to throw it away, so Save is always on.
+                Pill(onClick = onCancel, modifier = Modifier.weight(1f)) { PillLabel("Cancel", C.Text) }
+                Pill(onClick = onSave, filled = true, modifier = Modifier.weight(1.4f)) { PillLabel("Save", C.Desk) }
+            } else {
+                Pill(onClick = onCancel, modifier = Modifier.weight(0.9f), outline = androidx.compose.ui.graphics.Color.Transparent) {
+                    PillLabel("Cancel", C.Text)
+                }
+                Pill(onClick = { onStick(false) }, enabled = ready, modifier = Modifier.weight(1.15f), gap = 6.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) {
+                    StrokeIcon(Paths.TuckUnder, C.Text, size = 16.dp)
+                    PillLabel("Tuck under", C.Text)
+                }
+                Pill(onClick = { onStick(true) }, enabled = ready, filled = true, modifier = Modifier.weight(1.25f)) {
+                    PillLabel("Stick on top", C.Desk)
+                }
             }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets.ime)))

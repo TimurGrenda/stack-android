@@ -65,6 +65,8 @@ class StackRepository private constructor(
     override fun move(kind: Kind, from: Int, to: Int) = change { StackOps.move(it, kind, from, to) }
     override fun moveById(kind: Kind, id: Long, to: Int) = change { StackOps.moveById(it, kind, id, to) }
     override fun add(kind: Kind, text: String, onTop: Boolean) = change { StackOps.add(it, kind, text, onTop) }
+    override fun edit(kind: Kind, id: Long, text: String) = change { StackOps.edit(it, kind, id, text) }
+    override fun deleteDone(kind: Kind, id: Long) = change { StackOps.deleteDone(it, kind, id) }
     override fun clearAll() = change { StackState() }
     override fun restoreSamples() = change { SampleData.state(clock()) }
 

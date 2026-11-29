@@ -3,6 +3,7 @@ package app.stacknotes.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +57,7 @@ fun DoneScreen(
     onQuery: (String) -> Unit,
     now: () -> Long,
     onCopy: (Note) -> Unit,
+    onDelete: (Note) -> Unit,
     onClose: () -> Unit,
 ) {
     val projects = kind == Kind.PROJECTS
@@ -128,18 +130,33 @@ fun DoneScreen(
                         modifier = Modifier.weight(1f).padding(start = 14.dp, end = 12.dp, top = 4.dp),
                     )
                     Row(
-                        Modifier
-                            .padding(start = 4.dp)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable(role = Role.Button) { onCopy(d) }
-                            .semantics(mergeDescendants = true) { contentDescription = "$copyText: “${d.text}”" }
-                            .padding(horizontal = 10.dp),
+                        Modifier.fillMaxWidth().padding(start = 4.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        StrokeIcon(Paths.Copy, C.Ink, size = 16.dp, stroke = 2.2f)
-                        BasicText(copyText, style = ui(13, FontWeight.SemiBold, C.Ink), maxLines = 1, softWrap = false)
+                        Row(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .clickable(role = Role.Button) { onCopy(d) }
+                                .semantics(mergeDescendants = true) { contentDescription = "$copyText: “${d.text}”" }
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            StrokeIcon(Paths.Copy, C.Ink, size = 16.dp, stroke = 2.2f)
+                            // Wraps to two lines on narrow tiles rather than being cut off.
+                            BasicText(copyText, style = ui(13, FontWeight.SemiBold, C.Ink, lineHeight = 1.15f), maxLines = 2)
+                        }
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .clickable(role = Role.Button) { onDelete(d) }
+                                .semantics { contentDescription = "Delete “${d.text}”" },
+                            contentAlignment = Alignment.Center,
+                        ) { StrokeIcon(Paths.Trash, C.InkSoft, size = 18.dp) }
                     }
                 }
             }

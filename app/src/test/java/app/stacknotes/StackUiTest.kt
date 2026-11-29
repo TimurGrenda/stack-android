@@ -9,7 +9,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -66,7 +68,7 @@ class StackUiTest {
 
     @Test fun desk() {
         launch()
-        text("Fling sideways — done  ·  Hold — move it").assertIsDisplayed()
+        text("Tap — edit  ·  Fling — done  ·  Hold — move").assertIsDisplayed()
         rule.onNodeWithContentDescription("Top task: Buy wall anchors. 9 underneath").assertIsDisplayed()
         shot("1-desk")
     }
@@ -112,7 +114,7 @@ class StackUiTest {
         text("Stick on top").performClick()
         rule.waitForIdle()
         assertEquals("Return the ladder to Marko", store.state.value.tasks.first().text)
-        text("Fling sideways — done  ·  Hold — move it").assertIsDisplayed()
+        text("Tap — edit  ·  Fling — done  ·  Hold — move").assertIsDisplayed()
     }
 
     @Test fun writeFromThePadAndTuckUnder() {
@@ -180,7 +182,7 @@ class StackUiTest {
         rule.onNodeWithText("Throw away").assertIsDisplayed()
         rule.onRoot().performTouchInput { up() }
         rule.waitForIdle()
-        text("Fling sideways — done  ·  Hold — move it").assertIsDisplayed()
+        text("Tap — edit  ·  Fling — done  ·  Hold — move").assertIsDisplayed()
     }
 
     @Test fun projectBox() {
@@ -287,6 +289,108 @@ class StackUiTest {
         launch(Start(Tab.PROJECTS))
         text("Написать маленький Форт").assertIsDisplayed()
         shot("8e-cyrillic-projects")
+    }
+
+    // ---- Tap to edit ----
+
+    @Test fun tapTheTopNoteToEditIt() {
+        launch()
+        rule.onNodeWithContentDescription("Top task: Buy wall anchors. 9 underneath").performTouchInput { click(center) }
+        rule.waitForIdle()
+        text("Editing the top note. It stays where it is.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Edit note").performTextInput(" (8 mm)")
+        shot("2b-edit-top-note")
+        text("Save").performClick()
+        rule.waitForIdle()
+        assertEquals("Buy wall anchors (8 mm)", store.state.value.tasks.first().text)
+        assertEquals(10, store.state.value.tasks.size)
+        text("Tap — edit  ·  Fling — done  ·  Hold — move").assertIsDisplayed()
+    }
+
+    @Test fun tapANoteInTheSpreadOutStackToEditIt() {
+        launch(Start(Tab.DESK, Overlay.FAN))
+        rule.onNodeWithContentDescription("Number 3: Reply to the landlord about Friday").performTouchInput { click(center) }
+        rule.waitForIdle()
+        text("Editing note 3 of 10. It stays where it is.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Edit note").performTextClearance()
+        rule.onNodeWithContentDescription("Edit note").performTextInput("Call the landlord")
+        text("Save").performClick()
+        rule.waitForIdle()
+        assertEquals("Call the landlord", store.state.value.tasks[2].text)
+        text("The whole stack").assertIsDisplayed() // back where the edit started
+    }
+
+    @Test fun cancelLeavesTheNoteAsItWas() {
+        launch()
+        rule.onNodeWithContentDescription("Top task: Buy wall anchors. 9 underneath").performTouchInput { click(center) }
+        rule.onNodeWithContentDescription("Edit note").performTextInput(" and screws")
+        text("Cancel").performClick()
+        rule.waitForIdle()
+        assertEquals("Buy wall anchors", store.state.value.tasks.first().text)
+    }
+
+    @Test fun savingAnEmptyNoteAsksFirst() {
+        launch()
+        rule.onNodeWithContentDescription("Top task: Buy wall anchors. 9 underneath").performTouchInput { click(center) }
+        rule.onNodeWithContentDescription("Edit note").performTextClearance()
+        text("Save").performClick()
+        text("Throw this note away?").assertIsDisplayed()
+        shot("2c-confirm-throw-away")
+        text("Keep editing").performClick()
+        rule.waitForIdle()
+        text("Editing the top note. It stays where it is.").assertIsDisplayed()
+        assertEquals("Buy wall anchors", store.state.value.tasks.first().text)
+        text("Save").performClick()
+        text("Throw away").performClick()
+        rule.waitForIdle()
+        assertEquals("Hang the shelf", store.state.value.tasks.first().text)
+        assertEquals(3, store.state.value.doneTasks.size) // thrown away, not done
+        text("Thrown away: Buy wall anchors").assertIsDisplayed()
+        text("Undo").performClick()
+        rule.waitForIdle()
+        assertEquals("Buy wall anchors", store.state.value.tasks.first().text)
+    }
+
+    @Test fun tapTheProjectToEditIt() {
+        launch(Start(Tab.PROJECTS))
+        rule.onNodeWithContentDescription("Edit project “Write a tiny Forth”").performClick()
+        rule.waitForIdle()
+        text("Editing the top note. It stays where it is.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Edit project").performTextInput(" in Rust")
+        text("Save").performClick()
+        rule.waitForIdle()
+        assertEquals("Write a tiny Forth in Rust", store.state.value.projects.first().text)
+        text("Hold to open the box").assertIsDisplayed()
+    }
+
+    // ---- Deleting from the done pile ----
+
+    @Test fun deleteFromTheDonePile() {
+        launch(Start(Tab.DESK, Overlay.DONE))
+        rule.onNodeWithContentDescription("Delete “Charge the drill”").performClick()
+        text("Delete this note?").assertIsDisplayed()
+        text("“Charge the drill” will be removed from the done pile for good.").assertIsDisplayed()
+        shot("5c-confirm-delete")
+        text("Cancel").performClick()
+        rule.waitForIdle()
+        assertEquals(3, store.state.value.doneTasks.size)
+        rule.onNodeWithContentDescription("Delete “Charge the drill”").performClick()
+        text("Delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("Find the 3 mm hex key", "Take out the recycling"), store.state.value.doneTasks.map { it.text })
+        rule.onNodeWithText("Charge the drill").assertDoesNotExist()
+    }
+
+    @Test fun startFreshAsksFirst() {
+        launch()
+        rule.onNodeWithContentDescription("More options").performClick()
+        text("Start fresh…").performClick()
+        text("Start fresh?").assertIsDisplayed()
+        shot("7b-confirm-start-fresh")
+        text("Clear everything").performClick()
+        rule.waitForIdle()
+        assertEquals(0, store.state.value.tasks.size)
+        text("All clear").assertIsDisplayed()
     }
 
     @Test fun tabsSwitch() {

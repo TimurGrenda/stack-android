@@ -20,11 +20,12 @@ Every gesture has a visible button too, so nothing depends on knowing it.
 | Gesture | Does |
 |---|---|
 | Tap the pad | Write a note, then **Stick on top** or **Tuck under** the whole stack |
+| Tap a note (top task, a note in **Spread out**, or the top project) | Edit it in place; it keeps its position. Saving it empty asks whether to throw it away |
 | Fling the top note sideways | Done: it goes on the done pile (Undo in the snackbar) |
 | Hold the top note | Lift it into the spread-out stack and drop it anywhere |
 | Hold a note in **Spread out**, or grab its handle | Drag to reorder; drop on **Done** or **Throw away** |
 | Hold **Hold to open the box** for 0.7 s | Open the project box to reorder projects |
-| Tap the done pile | Search finished notes, copy one back onto the stack |
+| Tap the done pile | Search finished notes, copy one back onto the stack, or delete one for good (asks first) |
 
 TalkBack users get the same actions as custom accessibility actions on each note
 (Move up, Move down, Move to top, Done, Throw away), and the box opens with a single tap.
@@ -34,7 +35,7 @@ The ⋮ menu has the gesture map, a way to bring back the sample notes, and **St
 ### Home-screen widgets
 
 - **Stack: top task** (2×2): the top task with a Done button and a + to write a new one.
-- **Stack: current project** (2×1, resizable): the top project in its box; tap to open the box. Made taller, it shows the whole box.
+- **Stack: current project** (2×1, resizable): the top project in its box, on one line that fades out when it's too long; tap to open the box. Made taller, the project gets room to wrap.
 
 Widgets are drawn by the launcher, which can only use system fonts. So the widgets'
 text is drawn inside the app with the app's own fonts (Caveat and Inter) into images

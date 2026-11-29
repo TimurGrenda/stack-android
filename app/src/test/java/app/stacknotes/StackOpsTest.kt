@@ -67,6 +67,24 @@ class StackOpsTest {
         assertEquals(60, StackOps.add(base, Kind.TASKS, "x".repeat(80), true).tasks.first().text.length)
     }
 
+    @Test fun `edit rewrites a note where it is`() {
+        val s = StackOps.edit(base, Kind.TASKS, id = 3, text = "  c, but better ")
+        assertEquals(listOf("a", "b", "c, but better", "d"), s.texts())
+        assertEquals(3L, s.tasks[2].id)
+        assertSame(base, StackOps.edit(base, Kind.TASKS, 3, "   "))
+        assertSame(base, StackOps.edit(base, Kind.TASKS, 99, "x"))
+        assertEquals(base.projects, s.projects)
+    }
+
+    @Test fun `deleteDone removes a done note for good`() {
+        val (s1, _) = StackOps.pop(base, Kind.TASKS, 1)!!
+        val (s2, _) = StackOps.pop(s1, Kind.TASKS, 2)!!
+        val s3 = StackOps.deleteDone(s2, Kind.TASKS, id = 1)
+        assertEquals(listOf("b"), s3.doneTasks.map { it.text })
+        assertEquals(s2.tasks, s3.tasks)
+        assertSame(s3, StackOps.deleteDone(s3, Kind.TASKS, 42))
+    }
+
     @Test fun `tasks and projects never mix`() {
         val (s, _) = StackOps.pop(base, Kind.PROJECTS, 1)!!
         assertEquals(base.tasks, s.tasks)

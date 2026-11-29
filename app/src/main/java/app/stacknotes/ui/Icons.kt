@@ -27,7 +27,7 @@ object Paths {
     const val Box = "M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10"
     const val Search = "M17.5 11a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0M20 20l-4-4"
     const val Copy = "M9.5 8h9a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 18.5v-9A1.5 1.5 0 0 1 9.5 8zM16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"
-    const val StickOnTop = "M12 19V7M7 12l5-5 5 5M5 4h14"
+    const val Pencil = "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"
     const val Fling = "M4 12h14M13 7l5 5-5 5"
     const val Lift = "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"
     const val PutBack = "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"

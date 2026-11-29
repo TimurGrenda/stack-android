@@ -68,6 +68,21 @@ class WidgetTextTest {
         assertEquals(true, render("Купить дюбели для полки").sameAs(direct("Купить дюбели для полки", "caveat_regular", 23f)))
     }
 
+    @Test fun longProjectNamesFadeOutInsteadOfWrapping() {
+        val long = WidgetText.render(ctx, "Write a tiny Forth interpreter and a bootloader for it", Face.HAND, 18f,
+            0xFF2B2618.toInt(), maxWidthDp = 119f, lineHeightSp = 23.4f, fadeOverflow = true)
+        assertEquals(119f, long.widthDp, 0.5f)
+        assertEquals(23.4f, long.heightDp, 1f) // one line
+        val b = long.bitmap
+        val lastColumnInk = (0 until b.height).maxOf { android.graphics.Color.alpha(b.getPixel(b.width - 1, it)) }
+        val midInk = (0 until b.height).maxOf { y -> (b.width / 3 until b.width / 2).maxOf { x -> android.graphics.Color.alpha(b.getPixel(x, y)) } }
+        assertEquals(true, lastColumnInk <= 8) // faded out at the edge (to within a pixel)
+        assertEquals(255, midInk)           // solid ink before the fade
+
+        val short = WidgetText.render(ctx, "Forth", Face.HAND, 18f, 0xFF2B2618.toInt(), maxWidthDp = 119f, lineHeightSp = 23.4f, fadeOverflow = true)
+        assertEquals(true, short.widthDp < 60f) // fits: no fade, no padding
+    }
+
     @Test fun sample() {
         val samples = listOf("Buy wall anchors", "Купить дюбели для полки", "Reply to the landlord about Friday and the rent")
         val bmps = samples.map { render(it) }

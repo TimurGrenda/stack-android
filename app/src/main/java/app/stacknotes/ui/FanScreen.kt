@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +84,7 @@ fun FanScreen(
     onRemove: (Long, Boolean) -> Unit,
     onAdd: () -> Unit,
     onClose: () -> Unit,
+    onEdit: (Note) -> Unit,
 ) {
     val isBox = kind == Kind.PROJECTS
     val scroll = rememberScrollState()
@@ -124,7 +126,7 @@ fun FanScreen(
             BasicText(if (isBox) "Box open" else "The whole stack", style = hand(28, C.Text, lineHeight = 1.1f))
             Spacer(Modifier.height(4.dp))
             BasicText(
-                "Hold a note and drag it where it belongs. Drop it on Done or Throw away at the bottom.",
+                "Tap a note to edit it. Hold and drag to move it, or drop it on Done or Throw away below.",
                 style = ui(13, color = C.Muted),
             )
         }
@@ -185,6 +187,7 @@ fun FanScreen(
                             },
                             onMove = { to -> onMove(i, to) },
                             onRemove = { toDone -> onRemove(note.id, toDone) },
+                            onEdit = { onEdit(note) },
                             lastIndex = n - 1,
                         )
                     }
@@ -255,6 +258,7 @@ private fun FanRow(
     onLongPress: (androidx.compose.ui.input.pointer.PointerId, Offset) -> Unit,
     onMove: (Int) -> Unit,
     onRemove: (Boolean) -> Unit,
+    onEdit: () -> Unit,
 ) {
     val animTop by animateDpAsState(top.dp, if (lifted) tween(0) else tween(170, easing = Ease), label = "top")
     val height by animateDpAsState(if (lifted) 84.dp else 50.dp, tween(140), label = "h")
@@ -265,6 +269,7 @@ private fun FanRow(
     val gripPos = remember { floatArrayOf(0f, 0f) }
     val longPress by rememberUpdatedState(onLongPress)
     val move by rememberUpdatedState(onMove)
+    val edit by rememberUpdatedState(onEdit)
     val label = "Move “${note.text}”. Drag, or use arrow keys."
 
     Box(
@@ -289,23 +294,28 @@ private fun FanRow(
             }
             .onGloballyPositioned { it.positionInRoot().let { p -> rootPos[0] = p.x; rootPos[1] = p.y } }
             .pointerInput(note.id) {
-                // Hold still for a moment to lift; moving first scrolls the list instead.
+                // Tap to edit; hold still for a moment to lift; moving first scrolls the list instead.
                 val slop = 8.dp.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    var tapped = false
                     val held = withTimeoutOrNull(260) {
                         while (true) {
                             val ev = awaitPointerEvent()
                             val c = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
-                            if (!c.pressed || c.isConsumed || (c.position - down.position).getDistance() > slop) return@withTimeoutOrNull false
+                            // Consumed: the list scrolled, or the grip lifted the note.
+                            if (c.isConsumed || (c.position - down.position).getDistance() > slop) return@withTimeoutOrNull false
+                            if (!c.pressed) { tapped = true; return@withTimeoutOrNull false }
                         }
                         @Suppress("UNREACHABLE_CODE") false
                     }
+                    if (tapped && !down.isConsumed) edit()
                     if (held == null) longPress(down.id, Offset(rootPos[0], rootPos[1]) + down.position)
                 }
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = "${if (pos == 0) "Top" else "Number ${pos + 1}"}: ${note.text}"
+                onClick("Edit") { edit(); true }
                 customActions = listOfNotNull(
                     if (index > 0) CustomAccessibilityAction("Move up") { onMove(index - 1); true } else null,
                     if (index < lastIndex) CustomAccessibilityAction("Move down") { onMove(index + 1); true } else null,

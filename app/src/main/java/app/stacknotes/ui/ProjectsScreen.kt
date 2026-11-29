@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -36,7 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -67,6 +68,7 @@ fun ProjectsScreen(
     onOpenBox: () -> Unit,
     onFinish: () -> Unit,
     onDone: () -> Unit,
+    onEdit: (Note) -> Unit,
 ) {
     val n = list.size
     Column(Modifier.fillMaxSize()) {
@@ -75,7 +77,7 @@ fun ProjectsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(40.dp))
-            ProjectBox(list.firstOrNull()?.text, if (n > 1) "${n - 1} more inside" else "")
+            ProjectBox(list.firstOrNull(), if (n > 1) "${n - 1} more inside" else "", onEdit)
             Spacer(Modifier.height(36.dp))
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HoldToOpen(onOpenBox)
@@ -109,7 +111,7 @@ fun ProjectsScreen(
 }
 
 @Composable
-private fun ProjectBox(top: String?, more: String) {
+private fun ProjectBox(top: Note?, more: String, onEdit: (Note) -> Unit) {
     Box(
         Modifier
             .size(330.dp, 392.dp)
@@ -132,14 +134,18 @@ private fun ProjectBox(top: String?, more: String) {
                 .innerShadow(),
         ) {
             if (top != null) {
+                // Tap the project to rewrite it.
                 BasicText(
-                    top,
+                    top.text,
                     style = hand(32f, C.Ink),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .padding(start = 12.dp, top = 14.dp)
                         .size(236.dp)
-                        .background(C.Note, RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(C.Note)
+                        .clickable(onClickLabel = "Edit", role = Role.Button) { onEdit(top) }
+                        .semantics { contentDescription = "Edit project “${top.text}”" }
                         .padding(22.dp),
                 )
             } else {
@@ -150,9 +156,8 @@ private fun ProjectBox(top: String?, more: String) {
     }
 }
 
-/** A dark shading at the top edge, like the inside of a cardboard box. */
-fun Modifier.innerShadow(): Modifier = drawWithContent {
-    drawContent()
+/** A dark shading at the top edge, like the inside of a cardboard box; drawn under the contents. */
+fun Modifier.innerShadow(): Modifier = drawBehind {
     drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), endY = 22.dp.toPx()))
 }
 

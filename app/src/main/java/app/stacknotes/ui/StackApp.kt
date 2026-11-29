@@ -53,7 +53,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import app.stacknotes.data.StackStore
 import app.stacknotes.model.Kind
+import app.stacknotes.model.Note
 import app.stacknotes.model.Removal
+import app.stacknotes.model.StackOps
 import kotlinx.coroutines.delay
 
 enum class Tab { DESK, PROJECTS }
@@ -75,7 +77,10 @@ fun StackApp(
     var draft by rememberSaveable { mutableStateOf(start.draft) }
     var query by rememberSaveable { mutableStateOf("") }
     var snack by remember { mutableStateOf<Removal?>(null) }
-    var confirmClear by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<Confirm?>(null) }
+    // Editing reuses the write screen; these say which note, and where to go back to.
+    var editId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editReturn by rememberSaveable { mutableStateOf<Overlay?>(null) }
     val reorder = remember { ReorderState() }
     val kind = if (tab == Tab.PROJECTS) Kind.PROJECTS else Kind.TASKS
 
@@ -87,7 +92,13 @@ fun StackApp(
         if (snack != null) { delay(4500); snack = null }
     }
 
-    fun closeWrite() { overlay = if (tab == Tab.PROJECTS) Overlay.FAN else null; draft = "" }
+    fun startEdit(note: Note) {
+        editReturn = overlay; editId = note.id; draft = note.text; overlay = Overlay.WRITE
+    }
+    fun finishEdit() { overlay = editReturn; editId = null; editReturn = null; draft = "" }
+    fun closeWrite() {
+        if (editId != null) finishEdit() else { overlay = if (tab == Tab.PROJECTS) Overlay.FAN else null; draft = "" }
+    }
     fun showSnack(r: Removal?) { snack = r }
 
     reorder.onDrop = { drag, target, zone ->
@@ -99,7 +110,7 @@ fun StackApp(
         if (drag.fromDesk) overlay = null
     }
 
-    BackHandler(enabled = overlay != null || tab == Tab.PROJECTS) {
+    BackHandler(enabled = confirm == null && (overlay != null || tab == Tab.PROJECTS)) {
         when {
             reorder.active != null -> Unit
             overlay == Overlay.WRITE -> closeWrite()
@@ -134,7 +145,7 @@ fun StackApp(
                 onTab = { tab = it; overlay = null },
                 onHelp = { overlay = Overlay.HELP },
                 onRestore = { store.restoreSamples(); snack = null },
-                onClear = { confirmClear = true },
+                onClear = { confirm = Confirm.StartFresh },
             )
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val list = state.list(kind)
@@ -146,10 +157,11 @@ fun StackApp(
                             reorder = reorder,
                             onPop = { showSnack(store.pop(Kind.TASKS)) },
                             onTuck = { store.tuck(Kind.TASKS) },
-                            onWrite = { draft = ""; overlay = Overlay.WRITE },
+                            onWrite = { draft = ""; editId = null; overlay = Overlay.WRITE },
                             onFan = { overlay = Overlay.FAN },
                             onDone = { query = ""; overlay = Overlay.DONE },
                             onLift = { overlay = Overlay.FAN },
+                            onEdit = { startEdit(it) },
                         )
                     } else {
                         ProjectsScreen(
@@ -158,15 +170,25 @@ fun StackApp(
                             onOpenBox = { overlay = Overlay.FAN },
                             onFinish = { showSnack(store.pop(Kind.PROJECTS)) },
                             onDone = { query = ""; overlay = Overlay.DONE },
+                            onEdit = { startEdit(it) },
                         )
                     }
                     Overlay.WRITE -> WriteScreen(
                         list = list,
                         kind = kind,
                         draft = draft,
+                        editIndex = editId?.let { id -> list.indexOfFirst { it.id == id }.takeIf { it >= 0 } },
                         onDraft = { draft = it.take(60) },
                         onCancel = { closeWrite() },
                         onStick = { onTop -> store.add(kind, draft, onTop); closeWrite() },
+                        onSave = {
+                            val id = editId
+                            when {
+                                id == null -> closeWrite()
+                                StackOps.cleanText(draft).isEmpty() -> confirm = Confirm.ThrowEdit(id)
+                                else -> { store.edit(kind, id, draft); finishEdit() }
+                            }
+                        },
                     )
                     Overlay.FAN -> FanScreen(
                         list = list,
@@ -174,8 +196,9 @@ fun StackApp(
                         reorder = reorder,
                         onMove = { from, to -> store.move(kind, from, to) },
                         onRemove = { id, toDone -> showSnack(store.remove(kind, id, toDone)) },
-                        onAdd = { draft = ""; overlay = Overlay.WRITE },
+                        onAdd = { draft = ""; editId = null; overlay = Overlay.WRITE },
                         onClose = { overlay = null },
+                        onEdit = { startEdit(it) },
                     )
                     Overlay.DONE -> DoneScreen(
                         items = state.done(kind),
@@ -183,7 +206,8 @@ fun StackApp(
                         query = query,
                         onQuery = { query = it },
                         now = now,
-                        onCopy = { draft = it.text; overlay = Overlay.WRITE },
+                        onCopy = { draft = it.text; editId = null; overlay = Overlay.WRITE },
+                        onDelete = { confirm = Confirm.DeleteDone(it.id, it.text) },
                         onClose = { overlay = null },
                     )
                     Overlay.HELP -> GesturesScreen(onClose = { overlay = null })
@@ -207,23 +231,31 @@ fun StackApp(
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
         }
-    }
 
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            containerColor = C.Raised,
-            title = { Text("Start fresh?", style = hand(28, C.Text)) },
-            text = { Text("This clears every task, project and done pile.", style = ui(15, color = C.Muted)) },
-            confirmButton = {
-                TextButton(onClick = { store.clearAll(); snack = null; overlay = null; confirmClear = false }) {
-                    Text("Clear everything", style = ui(15, FontWeight.SemiBold, C.Trash))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Keep", style = ui(15, FontWeight.SemiBold, C.Text)) }
-            },
-        )
+        when (val c = confirm) {
+            null -> Unit
+            is Confirm.DeleteDone -> ConfirmDialog(
+                title = "Delete this note?",
+                body = "“${c.text}” will be removed from the done pile for good.",
+                noText = "Cancel", yesText = "Delete",
+                onNo = { confirm = null },
+                onYes = { store.deleteDone(kind, c.id); confirm = null },
+            )
+            is Confirm.ThrowEdit -> ConfirmDialog(
+                title = "Throw this note away?",
+                body = "You cleared all the text. Throw the note away, or keep editing it.",
+                noText = "Keep editing", yesText = "Throw away",
+                onNo = { confirm = null },
+                onYes = { showSnack(store.remove(kind, c.id, toDone = false)); confirm = null; finishEdit() },
+            )
+            Confirm.StartFresh -> ConfirmDialog(
+                title = "Start fresh?",
+                body = "This clears every task, project and done pile.",
+                noText = "Keep", yesText = "Clear everything",
+                onNo = { confirm = null },
+                onYes = { store.clearAll(); snack = null; overlay = null; editId = null; confirm = null },
+            )
+        }
     }
 }
 
