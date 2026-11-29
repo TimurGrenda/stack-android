@@ -65,10 +65,13 @@ class RealInputTest {
         waitFor("typed text") { device.hasObject(By.text("Oil the hinges")) }
         val stick = find(By.text("Stick on top"))
         val screen = h.shot("02-write-keyboard-typed")
-        // The button must really be on screen in full yellow: sample its pixels, left of the label.
+        // The button must really be on screen in full yellow. These bounds are the label's, and the
+        // label is drawn in the desk colour, so sample the pill just above and below the text.
         val b = stick.visibleBounds
-        val px = screen.getPixel(b.left + 16, b.centerY())
-        assertTrue("Stick on top is not drawn in full yellow: #%06x".format(px and 0xFFFFFF), h.near(px, 0xF7E27A))
+        for (y in listOf(b.top - 12, b.bottom + 12)) {
+            val px = screen.getPixel(b.centerX(), y)
+            assertTrue("Stick on top is not drawn in full yellow at y=$y: #%06x".format(px and 0xFFFFFF), h.near(px, 0xF7E27A))
+        }
         stick.click()
         waitFor("note stuck on top") { repo.state.value.tasks.first().text == "Oil the hinges" }
         h.shot("03-after-stick-on-top")
