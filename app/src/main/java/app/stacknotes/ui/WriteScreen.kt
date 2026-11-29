@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +71,9 @@ fun WriteScreen(
     // The cursor starts at the end, so editing continues where the note leaves off.
     var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
     if (field.text != draft) field = TextFieldValue(draft, TextRange(draft.length))
-    LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Focus the note and raise the keyboard, so you can write straight away.
+    LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus(); keyboard?.show() } }
     // The pile under the note: the rest of the stack, without the note being edited.
     val under = if (editing) list.filterIndexed { i, _ -> i != editIndex } else list
     val label = when {
