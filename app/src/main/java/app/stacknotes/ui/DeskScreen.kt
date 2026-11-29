@@ -248,7 +248,7 @@ fun NoteFace(text: String, footer: String, scale: Float = 1f) {
         Box(Modifier.fillMaxWidth().height((34 * scale).dp).background(C.NoteBand))
         BasicText(
             text,
-            style = noteHand(text, 36 * scale, C.Ink),
+            style = hand(36 * scale, C.Ink),
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = (26 * scale).dp, end = (26 * scale).dp, top = 4.dp),
         )

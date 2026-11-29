@@ -134,7 +134,7 @@ private fun ProjectBox(top: String?, more: String) {
             if (top != null) {
                 BasicText(
                     top,
-                    style = noteHand(top, 32f, C.Ink),
+                    style = hand(32f, C.Ink),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .padding(start = 12.dp, top = 14.dp)

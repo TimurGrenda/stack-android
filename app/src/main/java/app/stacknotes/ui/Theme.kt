@@ -47,12 +47,8 @@ object C {
 }
 
 object Fonts {
-    val Kalam = FontFamily(
-        Font(R.font.kalam_regular, FontWeight.Normal),
-        Font(R.font.kalam_bold, FontWeight.Bold),
-    )
-    /** Kalam has no Cyrillic. Caveat is the closest handwriting face that does, so it stands in for it. */
-    val Caveat = FontFamily(
+    /** The handwriting: Caveat, which has both Latin and Cyrillic, so every note is in one hand. */
+    val Hand = FontFamily(
         Font(R.font.caveat_regular, FontWeight.Normal),
         Font(R.font.caveat_bold, FontWeight.Bold),
     )
@@ -64,31 +60,18 @@ object Fonts {
     )
 }
 
-fun hand(size: Int, color: Color = Color.Unspecified, weight: FontWeight = FontWeight.Normal, lineHeight: Float = 1.12f) =
-    TextStyle(fontFamily = Fonts.Kalam, fontSize = size.sp, fontWeight = weight, color = color, lineHeight = lineHeight.em)
-
-private val NeedsCaveat = Regex("[\u0400-\u052F\u1C80-\u1C8F\u2DE0-\u2DFF\uA640-\uA69F]")
-
-/** Caveat is drawn smaller than Kalam; this brings its x-height close to Kalam's. */
-const val CAVEAT_SCALE = 1.25f
-
-/** True when [text] has letters Kalam can't draw (Cyrillic), so the note is written in Caveat. */
-fun needsCaveat(text: String) = NeedsCaveat.containsMatchIn(text)
-
 /**
- * Handwriting for what people write on notes. Latin text keeps the design's Kalam; text with
- * Cyrillic is written wholly in Caveat, so one note never mixes two hands. Line height is fixed in sp
- * so a note keeps its layout whichever face it uses.
+ * Caveat draws small for its point size. Sizes in the app are the design's (set for Kalam), and the
+ * handwriting is drawn 1.25× that, which brings Caveat's x-height close to what the design shows.
  */
-fun noteHand(text: String, size: Float, color: Color = Color.Unspecified, lineHeight: Float = 1.12f): TextStyle {
-    val caveat = needsCaveat(text)
-    return TextStyle(
-        fontFamily = if (caveat) Fonts.Caveat else Fonts.Kalam,
-        fontSize = (if (caveat) size * CAVEAT_SCALE else size).sp,
-        lineHeight = (size * lineHeight).sp,
-        color = color,
-    )
-}
+const val HAND_SCALE = 1.25f
+
+/** Handwriting at a design size. Line height stays in sp of the design size, so layouts hold. */
+fun hand(size: Float, color: Color = Color.Unspecified, weight: FontWeight = FontWeight.Normal, lineHeight: Float = 1.12f) =
+    TextStyle(fontFamily = Fonts.Hand, fontSize = (size * HAND_SCALE).sp, fontWeight = weight, color = color, lineHeight = (size * lineHeight).sp)
+
+fun hand(size: Int, color: Color = Color.Unspecified, weight: FontWeight = FontWeight.Normal, lineHeight: Float = 1.12f) =
+    hand(size.toFloat(), color, weight, lineHeight)
 
 fun ui(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Color.Unspecified, tracking: TextUnit = TextUnit.Unspecified, lineHeight: Float = 1.35f) =
     TextStyle(fontFamily = Fonts.Inter, fontSize = size.sp, fontWeight = weight, color = color, letterSpacing = tracking, lineHeight = lineHeight.em)

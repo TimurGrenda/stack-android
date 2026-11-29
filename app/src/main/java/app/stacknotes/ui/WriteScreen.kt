@@ -77,7 +77,7 @@ fun WriteScreen(
                         ) {
                             Box(Modifier.fillMaxWidth().height((34 * scale).dp).background(C.NoteBand))
                             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = (26 * scale).dp, vertical = 4.dp)) {
-                                val style = noteHand(draft, 36 * scale, C.Ink)
+                                val style = hand(36 * scale, C.Ink)
                                 if (draft.isEmpty()) BasicText("One small thing…", style = style.copy(color = C.Ink.copy(alpha = 0.4f)))
                                 BasicTextField(
                                     value = draft,

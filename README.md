@@ -1,5 +1,7 @@
 # Stack
 
+The idea comes from the article [ratfactor.com/stack](https://ratfactor.com/stack/).
+
 A to-do app for Android that works like a pile of sticky notes. You only ever see the
 note on top. Finish it and fling it onto the done pile; anything urgent gets stuck on top.
 Projects live in a separate cardboard box, where only the top one shows.
@@ -35,16 +37,17 @@ The ⋮ menu has the gesture map, a way to bring back the sample notes, and **St
 - **Stack: current project** (2×2): the top project in its box; tap to open the box.
 
 Widgets are drawn by the launcher, which can only use system fonts. So the widgets'
-text is drawn inside the app with the app's own fonts (Kalam, Caveat, Inter) into images
+text is drawn inside the app with the app's own fonts (Caveat and Inter) into images
 the widget shows, each with the text as its content description. `WidgetTextTest` checks
 they match the font files pixel for pixel.
 
-### Russian and other Cyrillic notes
+### Handwriting
 
-Kalam, the design's handwriting font, has no Cyrillic letters. A note that contains any
-Cyrillic is written wholly in **Caveat** instead (scaled ×1.25 to match Kalam's x-height),
-so a note never mixes two hands. Latin-only notes keep Kalam. `CyrillicFontTest` checks the
-fonts' own character maps, and the `8-cyrillic-*` screenshots show every view with Russian notes.
+All handwriting (notes, headings, widgets) is in **Caveat**, which has both Latin and
+Cyrillic, so English and Russian notes look the same. The design was drawn with Kalam,
+which has no Cyrillic; Caveat is drawn at 1.25× the design's sizes to match its scale.
+`HandFontTest` checks the font file covers English, Russian and common punctuation, and the
+`8-cyrillic-*` screenshots show every view with Russian notes.
 
 ## Install on a phone
 
@@ -86,5 +89,5 @@ Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK
 | `ui/Reorder.kt` | The lifted-note drag: where it lands, which drop zone it's over |
 | `widget/` | Glance home-screen widgets; `WidgetText.kt` draws their text with the app's fonts |
 
-Built with Kotlin, Jetpack Compose and Glance. Fonts: Kalam, Caveat and Inter, under the SIL Open
+Built with Kotlin, Jetpack Compose and Glance. Fonts: Caveat and Inter, under the SIL Open
 Font License (`licenses/`).

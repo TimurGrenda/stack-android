@@ -326,7 +326,7 @@ private fun FanRow(
             )
             BasicText(
                 note.text,
-                style = noteHand(note.text, if (lifted) 22f else 19f, C.Ink),
+                style = hand(if (lifted) 22f else 19f, C.Ink),
                 maxLines = if (lifted) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(bottom = if (lifted) 0.dp else 7.dp),

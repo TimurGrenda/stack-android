@@ -11,8 +11,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import androidx.core.content.res.ResourcesCompat
 import app.stacknotes.R
-import app.stacknotes.ui.CAVEAT_SCALE
-import app.stacknotes.ui.needsCaveat
+import app.stacknotes.ui.HAND_SCALE
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -30,10 +29,9 @@ object WidgetText {
     private fun typeface(context: Context, res: Int): Typeface =
         cache.getOrPut(res) { ResourcesCompat.getFont(context, res) ?: Typeface.DEFAULT }
 
-    /** The font and size that [WidgetText] uses for [text]: Kalam, or Caveat when it has Cyrillic. */
-    fun resolve(context: Context, text: String, face: Face, sizeSp: Float): Pair<Typeface, Float> = when (face) {
-        Face.HAND -> if (needsCaveat(text)) typeface(context, R.font.caveat_regular) to sizeSp * CAVEAT_SCALE
-        else typeface(context, R.font.kalam_regular) to sizeSp
+    /** The font and size [WidgetText] draws with: the same as the app's [app.stacknotes.ui.hand]. */
+    fun resolve(context: Context, face: Face, sizeSp: Float): Pair<Typeface, Float> = when (face) {
+        Face.HAND -> typeface(context, R.font.caveat_regular) to sizeSp * HAND_SCALE
         Face.INTER_SEMIBOLD -> typeface(context, R.font.inter_semibold) to sizeSp
         Face.INTER_BOLD -> typeface(context, R.font.inter_bold) to sizeSp
     }
@@ -54,7 +52,7 @@ object WidgetText {
         letterSpacingEm: Float = 0f,
     ): Rendered {
         val dm = context.resources.displayMetrics
-        val (tf, size) = resolve(context, text, face, sizeSp)
+        val (tf, size) = resolve(context, face, sizeSp)
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = tf
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, dm)

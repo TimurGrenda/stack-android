@@ -1,19 +1,18 @@
 package app.stacknotes
 
-import app.stacknotes.ui.needsCaveat
 import java.io.File
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Notes in Russian must be drawn by a bundled handwriting font, not the system fallback.
+ * The one handwriting font must draw English and Russian notes itself, never via the system fallback.
  * Reads each font file's own character map (Android's Paint.hasGlyph counts fallback fonts too).
  */
-class CyrillicFontTest {
+class HandFontTest {
+    private val latin = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
     private val cyrillic = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+    private val punctuation = ".,:;!?'\"()-–—…«»“”‘’№%&@#/+=*"
 
     private fun missing(font: String, text: String): String {
         val chars = cmap(File("src/main/res/font/$font.ttf").readBytes())
@@ -51,24 +50,18 @@ class CyrillicFontTest {
         return out
     }
 
-    @Test fun caveatHasEveryRussianLetter() {
-        assertEquals("", missing("caveat_regular", cyrillic))
-        assertEquals("", missing("caveat_bold", cyrillic))
+    @Test fun handwritingHasEnglishRussianAndPunctuation() {
+        for (w in listOf("regular", "bold")) {
+            assertEquals("", missing("caveat_$w", latin + cyrillic + punctuation))
+        }
     }
 
-    @Test fun kalamHasNoneWhichIsWhyCaveatStandsIn() {
-        assertEquals(cyrillic, missing("kalam_regular", cyrillic))
+    @Test fun interCoversRussianForTheInterface() {
+        for (w in listOf("regular", "medium", "semibold", "bold")) assertEquals("", missing("inter_$w", latin + cyrillic))
     }
 
-    @Test fun interCoversCyrillicForTheInterface() {
-        for (w in listOf("regular", "medium", "semibold", "bold")) assertEquals("", missing("inter_$w", cyrillic))
-    }
-
-    @Test fun onlyCyrillicNotesSwitchFont() {
-        assertTrue(needsCaveat("Купить дюбели"))
-        assertTrue(needsCaveat("Купить HDMI кабель"))
-        assertTrue(needsCaveat("ёлка"))
-        assertFalse(needsCaveat("Buy wall anchors"))
-        assertFalse(needsCaveat("Café — 3 mm hex key"))
+    @Test fun onlyOneHandwritingFontIsBundled() {
+        val fonts = File("src/main/res/font").list()!!.sorted()
+        assertEquals(listOf("caveat_bold.ttf", "caveat_regular.ttf"), fonts.filterNot { it.startsWith("inter_") })
     }
 }

@@ -36,11 +36,8 @@ class WidgetTextTest {
     }
 
     @Test fun picksTheAppsHandwriting() {
-        assertEquals(font(R.font.kalam_regular) to 23f, WidgetText.resolve(ctx, "Buy wall anchors", Face.HAND, 23f))
-        val (tf, size) = WidgetText.resolve(ctx, "Купить дюбели", Face.HAND, 23f)
-        assertEquals(font(R.font.caveat_regular), tf)
-        assertEquals(23f * 1.25f, size)
-        assertEquals(font(R.font.inter_bold), WidgetText.resolve(ctx, "TASK", Face.INTER_BOLD, 10f).first)
+        assertEquals(font(R.font.caveat_regular) to 23f * 1.25f, WidgetText.resolve(ctx, Face.HAND, 23f))
+        assertEquals(font(R.font.inter_bold), WidgetText.resolve(ctx, Face.INTER_BOLD, 10f).first)
     }
 
     @Test fun drawsWithThemNotTheSystemFont() {
@@ -54,7 +51,7 @@ class WidgetTextTest {
         fun direct(text: String, file: String, sizeSp: Float): Bitmap {
             val ours = render(text)
             val bmp = Bitmap.createBitmap(ours.width, ours.height, Bitmap.Config.ARGB_8888)
-            val (_, size) = WidgetText.resolve(ctx, text, Face.HAND, 23f)
+            val (_, size) = WidgetText.resolve(ctx, Face.HAND, 23f)
             val p = android.text.TextPaint(android.text.TextPaint.ANTI_ALIAS_FLAG or android.text.TextPaint.SUBPIXEL_TEXT_FLAG).apply {
                 typeface = Typeface.createFromFile(File("src/main/res/font/$file.ttf"))
                 textSize = size * ctx.resources.displayMetrics.scaledDensity
@@ -67,7 +64,7 @@ class WidgetTextTest {
                 .build().draw(Canvas(bmp))
             return bmp
         }
-        assertEquals(true, render("Buy wall anchors").sameAs(direct("Buy wall anchors", "kalam_regular", 23f)))
+        assertEquals(true, render("Buy wall anchors").sameAs(direct("Buy wall anchors", "caveat_regular", 23f)))
         assertEquals(true, render("Купить дюбели для полки").sameAs(direct("Купить дюбели для полки", "caveat_regular", 23f)))
     }
 

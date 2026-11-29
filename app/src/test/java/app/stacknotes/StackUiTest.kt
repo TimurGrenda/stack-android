@@ -239,7 +239,7 @@ class StackUiTest {
         shot("7-empty")
     }
 
-    // Russian notes: written in Caveat, since Kalam has no Cyrillic.
+    // Russian notes, in the same handwriting as English ones.
     private fun russian() {
         store.clearAll()
         listOf("Купить дюбели для полки", "Повесить полку", "Ответить хозяйке про пятницу", "Убрать верстак", "Распечатать этикетку")
