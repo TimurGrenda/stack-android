@@ -26,21 +26,60 @@ Every gesture has a visible button too, so nothing depends on knowing it.
 | Hold a note in **Spread out**, or grab its handle | Drag to reorder; drop on **Done** or **Throw away** |
 | Hold **Hold to open the box** for 0.7 s | Open the project box to reorder projects |
 | Tap the done pile | Search finished notes, copy one back onto the stack, or delete one for good (asks first) |
+| Tap the mic on a note you're writing | Dictate it: the words appear on the note as you say them. Tap again to stop |
 
 TalkBack users get the same actions as custom accessibility actions on each note
 (Move up, Move down, Move to top, Done, Throw away), and the box opens with a single tap.
 
-The ⋮ menu has the gesture map, a way to bring back the sample notes, and **Start fresh**.
+The ⋮ menu has the gesture map, the **Sync file**, a way to bring back the sample notes, and **Start fresh**.
 
 ### Home-screen widgets
 
 - **Stack: top task** (2×2): the top task with a Done button and a + to write a new one.
 - **Stack: current project** (2×1, resizable): the top project in its box, on one line that fades out when it's too long; tap to open the box. Made taller, the project gets room to wrap.
+- **Stack: new note** (1×1): a small sticky with a plus. Opens a new note with the keyboard up.
+- **Stack: dictate a note** (1×1): a small sticky with a mic. Opens a new note and starts listening straight away; the keyboard stays down so you can watch the words land. Then **Stick on top** or **Tuck under** as usual.
+
+![](screenshots/9b-quick-note-widgets.png)
+
+Dictation uses the phone's speech recogniser (asks for the microphone the first time). On a phone
+without one it falls back to the phone's voice-typing screen, and failing that says so and raises
+the keyboard.
 
 Widgets are drawn by the launcher, which can only use system fonts. So the widgets'
 text is drawn inside the app with the app's own fonts (Caveat and Inter) into images
 the widget shows, each with the text as its content description. `WidgetTextTest` checks
 they match the font files pixel for pixel.
+
+### Sync file (MEGA, Dropbox, …)
+
+| Setting it up | Linked |
+|---|---|
+| ![](screenshots/10-sync-file.png) | ![](screenshots/10b-sync-file-linked.png) |
+
+⋮ → **Sync file…** keeps the notes in a file you choose through Android's file picker, so a sync
+app can carry it to your other devices:
+
+- **MEGA**: create the file in a folder on the phone (e.g. `Documents/Stack`), then add that folder to Sync in the MEGA app.
+- **Dropbox**: pick Dropbox in the file picker if it's listed, or keep the file in a phone folder that a Dropbox sync app keeps in step.
+- **Other devices**: **Use an existing file** and pick the same file. If the phone already has notes, you choose to combine them with the file's or replace them.
+
+Every change is written to the file, and the file is read again whenever Stack comes to the front.
+If both sides changed since they last matched, the changes are merged note by note
+(`model/StackMerge.kt`), so a note added on one phone isn't lost to an edit on another. A file that
+isn't Stack's is never written over. The file is indented JSON:
+
+```json
+{
+  "v": 1,
+  "tasks": [{ "id": 11, "text": "Buy wall anchors" }],
+  "projects": [],
+  "doneTasks": [{ "id": 3, "text": "Charge the drill", "doneAt": 1795000000000 }],
+  "doneProjects": []
+}
+```
+
+The widgets show what the phone has; they catch up with other devices the next time Stack is opened.
 
 ### Handwriting
 
@@ -84,11 +123,15 @@ Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK
 | Path | What |
 |---|---|
 | `model/StackState.kt` | The piles and every operation on them (pure, unit-tested) |
-| `data/StackRepository.kt` | Single source of truth for the app and widgets; saves JSON to app storage |
+| `data/StackRepository.kt` | Single source of truth for the app and widgets; saves JSON to app storage and the sync file |
+| `data/FileSync.kt` | The sync file: picking, reading and writing it through Android's file picker |
+| `model/StackMerge.kt` | Merges this phone's notes with the sync file's, note by note (pure, unit-tested) |
 | `ui/StackApp.kt` | App bar, navigation between views, snackbar, the drag tracker |
 | `ui/DeskScreen.kt`, `WriteScreen.kt`, `FanScreen.kt`, `ProjectsScreen.kt`, `DoneScreen.kt`, `GesturesScreen.kt` | One file per view in the design |
 | `ui/Reorder.kt` | The lifted-note drag: where it lands, which drop zone it's over |
-| `widget/` | Glance home-screen widgets; `WidgetText.kt` draws their text with the app's fonts |
+| `ui/Voice.kt` | Dictating a note through the phone's speech recogniser |
+| `ui/SyncScreen.kt` | Setting up the sync file |
+| `widget/` | Glance home-screen widgets; `WidgetText.kt` draws their text with the app's fonts; `QuickNoteWidgets.kt` the 1×1 new-note and dictate stickies |
 
 Built with Kotlin, Jetpack Compose and Glance. Fonts: Caveat and Inter, under the SIL Open
 Font License (`licenses/`).

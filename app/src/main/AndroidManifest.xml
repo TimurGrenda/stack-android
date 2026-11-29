@@ -2,6 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Dictating a note: the phone's speech recogniser listens through the app. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Needed to see the speech recogniser and voice-typing apps from Android 11. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
 
     <application
         android:name=".StackApplication"
@@ -45,6 +57,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_project_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WriteNoteWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_write_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_write_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DictateNoteWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_dictate_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dictate_info" />
         </receiver>
     </application>
 </manifest>

@@ -30,6 +30,9 @@ object Paths {
     const val Pencil = "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"
     const val Fling = "M4 12h14M13 7l5 5-5 5"
     const val Lift = "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"
+    const val Mic = "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"
+    const val File = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"
+    const val Sync = "M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"
     const val PutBack = "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"
 }
 

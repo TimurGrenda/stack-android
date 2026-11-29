@@ -9,13 +9,22 @@ import org.json.JSONObject
 object StackCodec {
     private const val VERSION = 1
 
-    fun encode(state: StackState): String = JSONObject()
+    /** [pretty] indents it, for the sync file people may open on a computer. */
+    fun encode(state: StackState, pretty: Boolean = false): String = JSONObject()
         .put("v", VERSION)
         .put("tasks", notes(state.tasks))
         .put("projects", notes(state.projects))
         .put("doneTasks", notes(state.doneTasks))
         .put("doneProjects", notes(state.doneProjects))
-        .toString()
+        .let { if (pretty) it.toString(2) + "\n" else it.toString() }
+
+    /** Whether [json] is a file Stack wrote, as opposed to some other JSON (or not JSON at all). */
+    fun isStackFile(json: String): Boolean = try {
+        val o = JSONObject(json)
+        o.has("v") && o.has("tasks") && decode(json) != null
+    } catch (e: Exception) {
+        false
+    }
 
     fun decode(json: String): StackState? = try {
         val o = JSONObject(json)

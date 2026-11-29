@@ -27,7 +27,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val repo = StackRepository.get(this)
         val start = startFrom(intent) ?: Start()
-        setContent { StackApp(store = repo, start = start, launch = launch) }
+        setContent { StackApp(store = repo, start = start, launch = launch, sync = repo) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Pick up what other devices changed in the sync file while Stack was in the background.
+        StackRepository.get(this).syncNow()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -38,6 +44,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_START = "start"
         const val START_WRITE = "write"
+        const val START_DICTATE = "dictate"
         const val START_PROJECTS = "projects"
         const val START_DESK = "desk"
 
@@ -47,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
         private fun startFrom(intent: Intent?): Start? = when (intent?.getStringExtra(EXTRA_START)) {
             START_WRITE -> Start(Tab.DESK, Overlay.WRITE)
+            START_DICTATE -> Start(Tab.DESK, Overlay.WRITE, dictate = true)
             START_PROJECTS -> Start(Tab.PROJECTS, null)
             START_DESK -> Start(Tab.DESK, null)
             else -> null

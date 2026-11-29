@@ -20,7 +20,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.stacknotes.data.FileCheck
+import app.stacknotes.data.FileSync
 import app.stacknotes.data.MemoryStore
+import app.stacknotes.data.SyncStatus
+import app.stacknotes.ui.VoiceInput
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.stacknotes.data.SampleData
 import app.stacknotes.model.Kind
 import app.stacknotes.ui.Overlay
@@ -49,8 +58,32 @@ class StackUiTest {
     private val now = 1_795_000_000_000L
     private val store = MemoryStore(SampleData.state(now), clock = { now })
 
-    private fun launch(start: Start = Start()) {
-        rule.setContent { StackApp(store = store, start = start, now = { now }) }
+    /** Dictation without a microphone: the test says the words. */
+    private class FakeVoice : VoiceInput {
+        override var listening by mutableStateOf(false)
+        override var level by mutableFloatStateOf(0f)
+        override var message by mutableStateOf<String?>(null)
+        var onWords: ((String) -> Unit)? = null
+        override fun start(onWords: (String) -> Unit) { this.onWords = onWords; listening = true; level = 0.6f }
+        fun say(words: String) = onWords!!(words)
+        override fun stop() { listening = false }
+        override fun cancel() { listening = false; onWords = null }
+    }
+
+    private class FakeSync(status: SyncStatus) : FileSync {
+        override val sync = MutableStateFlow(status)
+        var syncs = 0
+        var unlinked = false
+        override suspend fun check(uri: String): FileCheck = FileCheck.Empty
+        override fun link(uri: String, replacePhone: Boolean) = Unit
+        override fun unlink() { unlinked = true; sync.value = SyncStatus() }
+        override fun syncNow() { syncs++ }
+    }
+
+    private val voice = FakeVoice()
+
+    private fun launch(start: Start = Start(), sync: FileSync? = null) {
+        rule.setContent { StackApp(store = store, start = start, now = { now }, sync = sync, voice = voice) }
         rule.waitForIdle()
     }
 
@@ -391,6 +424,71 @@ class StackUiTest {
         rule.waitForIdle()
         assertEquals(0, store.state.value.tasks.size)
         text("All clear").assertIsDisplayed()
+    }
+
+    // ---- Dictating ----
+
+    @Test fun theMicWidgetOpensANoteAndListens() {
+        launch(Start(Tab.DESK, Overlay.WRITE, dictate = true))
+        assertEquals(true, voice.listening)
+        text("Listening… say the note").assertIsDisplayed()
+        voice.say("return the ladder")
+        voice.say("return the ladder to Marko")
+        rule.waitForIdle()
+        text("Return the ladder to Marko").assertIsDisplayed()
+        shot("2d-dictating")
+        rule.onNodeWithContentDescription("Stop dictating").performClick()
+        rule.waitForIdle()
+        text("Stick on top").performClick()
+        rule.waitForIdle()
+        assertEquals("Return the ladder to Marko", store.state.value.tasks.first().text)
+    }
+
+    @Test fun theMicOnTheNoteAddsToWhatsWritten() {
+        launch(Start(Tab.DESK, Overlay.WRITE, draft = "Oil the hinges"))
+        rule.onNodeWithContentDescription("Dictate the note").performClick()
+        voice.say("on the shed door")
+        rule.waitForIdle()
+        text("Oil the hinges on the shed door").assertIsDisplayed()
+    }
+
+    @Test fun dictationProblemsAreShownUnderTheNote() {
+        voice.message = "Voice typing isn’t set up on this phone. Type the note instead."
+        launch(Start(Tab.DESK, Overlay.WRITE))
+        text("Voice typing isn’t set up on this phone. Type the note instead.").assertIsDisplayed()
+    }
+
+    // ---- The sync file ----
+
+    @Test fun syncFileSetUp() {
+        launch(sync = FakeSync(SyncStatus()))
+        rule.onNodeWithContentDescription("More options").performClick()
+        text("Sync file…").performClick()
+        text("Sync file").assertIsDisplayed()
+        text("Create a new file").assertIsDisplayed()
+        text("Use an existing file").assertIsDisplayed()
+        shot("10-sync-file")
+    }
+
+    @Test fun syncFileLinked() {
+        val sync = FakeSync(SyncStatus(linked = true, name = "stack.json", where = "On this phone · Documents/Stack", lastSync = now - 5 * 60_000))
+        launch(Start(Tab.DESK, Overlay.SYNC), sync)
+        text("Synced 5 min ago").assertIsDisplayed()
+        shot("10b-sync-file-linked")
+        text("Sync now").performClick()
+        assertEquals(1, sync.syncs)
+        text("Stop syncing").performClick()
+        text("Stop syncing?").assertIsDisplayed()
+        rule.onAllNodesWithText("Stop syncing")[1].performClick()
+        rule.waitForIdle()
+        assertEquals(true, sync.unlinked)
+        text("Create a new file").assertIsDisplayed()
+    }
+
+    @Test fun syncProblemsAreShown() {
+        val sync = FakeSync(SyncStatus(linked = true, name = "stack.json", where = "In Dropbox", error = "Stack can no longer open “stack.json”. Choose the file again."))
+        launch(Start(Tab.DESK, Overlay.SYNC), sync)
+        text("Stack can no longer open “stack.json”. Choose the file again.").assertIsDisplayed()
     }
 
     @Test fun tabsSwitch() {

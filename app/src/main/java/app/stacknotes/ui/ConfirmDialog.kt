@@ -34,6 +34,8 @@ sealed interface Confirm {
     data class DeleteDone(val id: Long, val text: String) : Confirm
     data class ThrowEdit(val id: Long) : Confirm
     data object StartFresh : Confirm
+    data object StopSync : Confirm
+    data class UseFile(val uri: String, val name: String, val tasks: Int, val projects: Int) : Confirm
 }
 
 private val Scrim = Color(0x9E0A0C0B) // rgba(10,12,11,.62)
@@ -49,14 +51,15 @@ fun ConfirmDialog(
     yesText: String,
     onNo: () -> Unit,
     onYes: () -> Unit,
+    onDismiss: () -> Unit = onNo,
 ) {
-    BackHandler(onBack = onNo)
+    BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Scrim)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onNo)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
                 .semantics { contentDescription = "Close dialog" },
         )
         Column(
