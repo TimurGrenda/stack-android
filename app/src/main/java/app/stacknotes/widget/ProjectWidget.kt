@@ -46,36 +46,47 @@ class ProjectWidget : GlanceAppWidget() {
             val projects = state.projects
             val top = projects.firstOrNull()?.text
             val more = if (projects.size > 1) "${projects.size - 1} more" else ""
-            val innerW = size.width.value - 24f
-            val textW = innerW - 16f - 20f
-            val textH = (size.height.value - 78f).coerceAtLeast(22f)
+            val compact = size.height.value < 110f
             Column(
                 GlanceModifier
                     .fillMaxSize()
-                    .cornerRadius(20.dp)
+                    .cornerRadius(if (compact) 16.dp else 20.dp)
                     .background(BoxBrown)
-                    .padding(12.dp)
+                    .padding(if (compact) 8.dp else 12.dp)
                     .clickable(actionStartActivity(MainActivity.intent(context, MainActivity.START_PROJECTS)))
                     .semantics {
                         contentDescription = if (top != null) "Current project, $top. Opens the project box." else "Project box is empty"
                     },
             ) {
+                val pad = if (compact) 8f else 12f
+                val innerW = size.width.value - 2 * pad
                 Row(GlanceModifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     WidgetLabel("PROJECT", WidgetText.Face.INTER_BOLD, 10f, BoxInk, innerW / 2, letterSpacingEm = 0.12f)
                     Spacer(GlanceModifier.defaultWeight())
                     WidgetLabel(more, WidgetText.Face.INTER_SEMIBOLD, 10f, BoxInk, innerW / 2)
                 }
-                Spacer(GlanceModifier.height(8.dp))
-                Box(GlanceModifier.defaultWeight().fillMaxWidth().cornerRadius(4.dp).background(BoxWell).padding(8.dp)) {
+                Spacer(GlanceModifier.height(if (compact) 4.dp else 8.dp))
+                // The dark inside of the box, with the top project's note in it.
+                val wellPad = if (compact) 4f else 8f
+                val notePadH = if (compact) 8f else 10f
+                val notePadV = if (compact) 2f else 8f
+                val textW = innerW - 2 * wellPad - 2 * notePadH
+                val headerH = if (compact) 16f else 22f
+                val textH = (size.height.value - 2 * pad - headerH - 2 * wellPad - 2 * notePadV).coerceAtLeast(18f)
+                Box(
+                    GlanceModifier.defaultWeight().fillMaxWidth().cornerRadius(4.dp).background(BoxWell).padding(wellPad.dp),
+                ) {
                     if (top != null) {
                         Box(
-                            GlanceModifier.fillMaxSize().cornerRadius(2.dp).background(NoteYellow).padding(horizontal = 10.dp, vertical = 8.dp),
+                            GlanceModifier.fillMaxSize().cornerRadius(2.dp).background(NoteYellow)
+                                .padding(horizontal = notePadH.dp, vertical = notePadV.dp),
+                            contentAlignment = if (compact) Alignment.CenterStart else Alignment.TopStart,
                         ) {
-                            WidgetLabel(top, WidgetText.Face.HAND, 20f, NoteInk, textW, textH, lineHeightSp = 22f)
+                            WidgetLabel(top, WidgetText.Face.HAND, if (compact) 17f else 20f, NoteInk, textW, textH, lineHeightSp = if (compact) 19f else 22f)
                         }
                     } else {
                         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            WidgetLabel("Box is empty", WidgetText.Face.HAND, 17f, BoxEmpty, innerW - 16f)
+                            WidgetLabel("Box is empty", WidgetText.Face.HAND, if (compact) 14f else 17f, BoxEmpty, innerW - 2 * wellPad)
                         }
                     }
                 }

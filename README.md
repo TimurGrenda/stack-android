@@ -34,7 +34,7 @@ The ⋮ menu has the gesture map, a way to bring back the sample notes, and **St
 ### Home-screen widgets
 
 - **Stack: top task** (2×2): the top task with a Done button and a + to write a new one.
-- **Stack: current project** (2×2): the top project in its box; tap to open the box.
+- **Stack: current project** (2×1, resizable): the top project in its box; tap to open the box. Made taller, it shows the whole box.
 
 Widgets are drawn by the launcher, which can only use system fonts. So the widgets'
 text is drawn inside the app with the app's own fonts (Caveat and Inter) into images
