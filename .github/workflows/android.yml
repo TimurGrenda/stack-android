@@ -3,6 +3,8 @@ name: Android
 on:
   push:
     branches: [main]
+    # Docs-only changes don't need a build.
+    paths-ignore: ['**.md', 'screenshots/**', 'licenses/**']
   pull_request:
   workflow_dispatch:
 
