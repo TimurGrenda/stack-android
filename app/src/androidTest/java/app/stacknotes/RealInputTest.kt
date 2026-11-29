@@ -56,7 +56,25 @@ class RealInputTest {
         waitFor("keyboard shown", timeoutMs = 20_000) {
             device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
         }
-        Thread.sleep(800) // let it finish sliding in
+        Thread.sleep(2000) // let it finish sliding in
+    }
+
+    /**
+     * Type into the note with the keyboard. A slow emulator reports the keyboard shown a moment
+     * before it takes key presses, and drops what comes earlier; so while the note is still empty
+     * ("0 / 60"), type again. Once anything lands it never retypes, so text can't double.
+     */
+    private fun typeIntoEmptyNote(shellText: String, expected: String) {
+        for (attempt in 1..4) {
+            h.shell("input text $shellText")
+            val end = System.currentTimeMillis() + 6000
+            while (System.currentTimeMillis() < end) {
+                if (device.hasObject(By.text(expected))) return
+                Thread.sleep(250)
+            }
+            if (!device.hasObject(By.text("0 / 60"))) break // something landed: don't retype
+        }
+        assertTrue("typed text never appeared: $expected", device.hasObject(By.text(expected)))
     }
 
     /** Press, hold still, then move to [to] and let go: one continuous touch. Steps are at least 5ms. */
@@ -69,8 +87,7 @@ class RealInputTest {
         tap(By.descStartsWith("Write a new note"))
         waitForKeyboard() // it comes up by itself, without tapping the note
         h.shot("01-write-keyboard-open")
-        h.shell("input text Oil%sthe%shinges")
-        waitFor("typed text") { device.hasObject(By.text("Oil the hinges")) }
+        typeIntoEmptyNote("Oil%sthe%shinges", "Oil the hinges")
         val stick = find(By.text("Stick on top"))
         val screen = h.shot("02-write-keyboard-typed")
         // The button must really be on screen in full yellow. These bounds are the label's, and the
