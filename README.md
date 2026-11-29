@@ -34,8 +34,10 @@ The ⋮ menu has the gesture map, a way to bring back the sample notes, and **St
 - **Stack: top task** (2×2): the top task with a Done button and a + to write a new one.
 - **Stack: current project** (2×2): the top project in its box; tap to open the box.
 
-Widgets can only use system fonts, so they use Android's handwriting face (`casual`)
-instead of Kalam. That face has no Cyrillic, so Russian notes show in the system font there.
+Widgets are drawn by the launcher, which can only use system fonts. So the widgets'
+text is drawn inside the app with the app's own fonts (Kalam, Caveat, Inter) into images
+the widget shows, each with the text as its content description. `WidgetTextTest` checks
+they match the font files pixel for pixel.
 
 ### Russian and other Cyrillic notes
 
@@ -54,6 +56,14 @@ Open the APK on the phone and allow installs from that source. All builds are si
 with the debug key in `app/debug.keystore`, so a new build installs over the old one
 and keeps your notes.
 
+## Emulator tests
+
+`.github/workflows/emulator.yml` runs the device tests in `app/src/androidTest` on an
+Android 14 emulator (Pixel 7 profile) on every push to `main`. They use the real on-screen keyboard,
+real swipes and holds, and pin both widgets to the real home screen. Each step saves a
+screenshot, and the whole run is screen-recorded. Results go to the `emulator-output`
+artifact and to the `ci/emulator` branch.
+
 ## Build locally
 
 Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK or put
@@ -62,6 +72,7 @@ Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK
 ```bash
 ./gradlew :app:testDebugUnitTest    # model, storage and UI tests; writes screenshots/
 ./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:connectedDebugAndroidTest   # device tests, on a connected phone or emulator
 ```
 
 ## Code map
@@ -73,7 +84,7 @@ Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK
 | `ui/StackApp.kt` | App bar, navigation between views, snackbar, the drag tracker |
 | `ui/DeskScreen.kt`, `WriteScreen.kt`, `FanScreen.kt`, `ProjectsScreen.kt`, `DoneScreen.kt`, `GesturesScreen.kt` | One file per view in the design |
 | `ui/Reorder.kt` | The lifted-note drag: where it lands, which drop zone it's over |
-| `widget/` | Glance home-screen widgets |
+| `widget/` | Glance home-screen widgets; `WidgetText.kt` draws their text with the app's fonts |
 
 Built with Kotlin, Jetpack Compose and Glance. Fonts: Kalam, Caveat and Inter, under the SIL Open
 Font License (`licenses/`).

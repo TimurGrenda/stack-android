@@ -1,0 +1,84 @@
+package app.stacknotes
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Typeface
+import androidx.core.content.res.ResourcesCompat
+import androidx.test.core.app.ApplicationProvider
+import app.stacknotes.widget.WidgetText
+import app.stacknotes.widget.WidgetText.Face
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Widget text must be drawn with the app's fonts, never the launcher's system fonts. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "xhdpi", application = android.app.Application::class)
+class WidgetTextTest {
+    private val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private fun font(res: Int) = ResourcesCompat.getFont(ctx, res)!!
+    private fun render(text: String, face: Face = Face.HAND) =
+        WidgetText.render(ctx, text, face, 23f, 0xFF2B2618.toInt(), maxWidthDp = 139f, maxHeightDp = 79f, lineHeightSp = 25f).bitmap
+
+    /** The same text drawn with the system's default face, to show it differs. */
+    private fun renderWithSystemFont(text: String): Bitmap {
+        val ours = render(text)
+        val bmp = Bitmap.createBitmap(ours.width, ours.height, Bitmap.Config.ARGB_8888)
+        val p = android.text.TextPaint(android.text.TextPaint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT; textSize = 46f; color = 0xFF2B2618.toInt() }
+        android.text.StaticLayout.Builder.obtain(text, 0, text.length, p, ours.width).build().draw(Canvas(bmp))
+        return bmp
+    }
+
+    @Test fun picksTheAppsHandwriting() {
+        assertEquals(font(R.font.kalam_regular) to 23f, WidgetText.resolve(ctx, "Buy wall anchors", Face.HAND, 23f))
+        val (tf, size) = WidgetText.resolve(ctx, "Купить дюбели", Face.HAND, 23f)
+        assertEquals(font(R.font.caveat_regular), tf)
+        assertEquals(23f * 1.25f, size)
+        assertEquals(font(R.font.inter_bold), WidgetText.resolve(ctx, "TASK", Face.INTER_BOLD, 10f).first)
+    }
+
+    @Test fun drawsWithThemNotTheSystemFont() {
+        for (t in listOf("Buy wall anchors", "Купить дюбели для полки")) {
+            assertFalse("“$t” looks like the system font", render(t).sameAs(renderWithSystemFont(t)))
+        }
+    }
+
+    /** Pixel-for-pixel the same as drawing with the font file itself. */
+    @Test fun matchesTheFontFiles() {
+        fun direct(text: String, file: String, sizeSp: Float): Bitmap {
+            val ours = render(text)
+            val bmp = Bitmap.createBitmap(ours.width, ours.height, Bitmap.Config.ARGB_8888)
+            val (_, size) = WidgetText.resolve(ctx, text, Face.HAND, 23f)
+            val p = android.text.TextPaint(android.text.TextPaint.ANTI_ALIAS_FLAG or android.text.TextPaint.SUBPIXEL_TEXT_FLAG).apply {
+                typeface = Typeface.createFromFile(File("src/main/res/font/$file.ttf"))
+                textSize = size * ctx.resources.displayMetrics.scaledDensity
+                color = 0xFF2B2618.toInt()
+            }
+            val fm = p.fontMetrics
+            val extra = 25f * ctx.resources.displayMetrics.scaledDensity - (fm.descent - fm.ascent)
+            android.text.StaticLayout.Builder.obtain(text, 0, text.length, p, ours.width)
+                .setMaxLines(3).setEllipsize(android.text.TextUtils.TruncateAt.END).setLineSpacing(extra, 1f).setIncludePad(false)
+                .build().draw(Canvas(bmp))
+            return bmp
+        }
+        assertEquals(true, render("Buy wall anchors").sameAs(direct("Buy wall anchors", "kalam_regular", 23f)))
+        assertEquals(true, render("Купить дюбели для полки").sameAs(direct("Купить дюбели для полки", "caveat_regular", 23f)))
+    }
+
+    @Test fun sample() {
+        val samples = listOf("Buy wall anchors", "Купить дюбели для полки", "Reply to the landlord about Friday and the rent")
+        val bmps = samples.map { render(it) }
+        val out = Bitmap.createBitmap(bmps.sumOf { it.width + 40 } + 40, bmps.maxOf { it.height } + 80, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out).apply { drawColor(0xFFF7E27A.toInt()) }
+        var x = 40f
+        bmps.forEach { c.drawBitmap(it, x, 40f, null); x += it.width + 40 }
+        val dir = File(System.getProperty("screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
+        File(dir, "9-widget-text.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
