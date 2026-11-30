@@ -70,7 +70,7 @@ import app.stacknotes.model.StackOps
 import kotlinx.coroutines.delay
 
 enum class Tab { DESK, PROJECTS }
-enum class Overlay { WRITE, FAN, DONE, HELP, SYNC }
+enum class Overlay { WRITE, FAN, DONE, HELP, SYNC, VOICE }
 
 /** Where the app opens: the design's five starting views. [dictate]: start listening for the note. */
 data class Start(val tab: Tab = Tab.DESK, val overlay: Overlay? = null, val draft: String = "", val dictate: Boolean = false)
@@ -205,6 +205,7 @@ fun StackApp(
                 onRestore = { store.restoreSamples(); snack = null },
                 onClear = { confirm = Confirm.StartFresh },
                 onSync = if (sync != null) ({ syncNotice = null; overlay = Overlay.SYNC }) else null,
+                onVoice = { overlay = Overlay.VOICE },
             )
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val list = state.list(kind)
@@ -274,6 +275,12 @@ fun StackApp(
                         onClose = { overlay = null },
                     )
                     Overlay.HELP -> GesturesScreen(onClose = { overlay = null })
+                    Overlay.VOICE -> VoiceScreen(
+                        engines = remember { voice.engines() },
+                        selected = voice.engine,
+                        onSelect = { voice.chooseEngine(it) },
+                        onClose = { overlay = null },
+                    )
                     Overlay.SYNC -> SyncScreen(
                         status = syncStatus,
                         notice = syncNotice,
@@ -351,7 +358,7 @@ fun StackApp(
 private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 
 @Composable
-private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore: () -> Unit, onClear: () -> Unit, onSync: (() -> Unit)?) {
+private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore: () -> Unit, onClear: () -> Unit, onSync: (() -> Unit)?, onVoice: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
@@ -372,6 +379,7 @@ private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = C.Raised) {
                 DropdownMenuItem(text = { Text("How it works", style = ui(15, color = C.Text)) }, onClick = { menu = false; onHelp() })
+                DropdownMenuItem(text = { Text("Voice input…", style = ui(15, color = C.Text)) }, onClick = { menu = false; onVoice() })
                 if (onSync != null) DropdownMenuItem(text = { Text("Sync file…", style = ui(15, color = C.Text)) }, onClick = { menu = false; onSync() })
                 DropdownMenuItem(text = { Text("Bring back the sample notes", style = ui(15, color = C.Text)) }, onClick = { menu = false; onRestore() })
                 DropdownMenuItem(text = { Text("Start fresh…", style = ui(15, color = C.Trash)) }, onClick = { menu = false; onClear() })

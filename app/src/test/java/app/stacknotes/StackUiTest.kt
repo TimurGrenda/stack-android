@@ -28,7 +28,11 @@ import app.stacknotes.data.FileCheck
 import app.stacknotes.data.FileSync
 import app.stacknotes.data.MemoryStore
 import app.stacknotes.data.SyncStatus
+import app.stacknotes.ui.VoiceEngine
+import app.stacknotes.ui.VoiceEngines
 import app.stacknotes.ui.VoiceInput
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.stacknotes.data.SampleData
 import app.stacknotes.model.Kind
@@ -68,6 +72,14 @@ class StackUiTest {
         fun say(words: String) = onWords!!(words)
         override fun stop() { listening = false }
         override fun cancel() { listening = false; onWords = null }
+        override var engine by mutableStateOf(VoiceEngines.DEFAULT)
+        override fun engines() = listOf(
+            VoiceEngine(VoiceEngines.DEFAULT, "Phone’s default", VoiceEngine.Kind.DEFAULT, "Now Speech Recognition & Synthesis"),
+            VoiceEngine("service:app.marmalade.stt/.Service", "Marmalade STT", VoiceEngine.Kind.IN_APP),
+            VoiceEngine("service:com.google.android.tts/.Recognizer", "Speech Recognition & Synthesis", VoiceEngine.Kind.IN_APP),
+            VoiceEngine("screen:app.marmalade.stt/.SpeakNow", "Marmalade STT", VoiceEngine.Kind.SCREEN),
+        )
+        override fun chooseEngine(id: String) { engine = id }
     }
 
     private class FakeSync(status: SyncStatus) : FileSync {
@@ -456,6 +468,20 @@ class StackUiTest {
         voice.message = "Voice typing isn’t set up on this phone. Type the note instead."
         launch(Start(Tab.DESK, Overlay.WRITE))
         text("Voice typing isn’t set up on this phone. Type the note instead.").assertIsDisplayed()
+    }
+
+    @Test fun chooseTheVoiceInputApp() {
+        launch()
+        rule.onNodeWithContentDescription("More options").performClick()
+        text("Voice input…").performClick()
+        text("Voice input").assertIsDisplayed()
+        text("Now Speech Recognition & Synthesis").assertIsDisplayed()
+        rule.onAllNodesWithText("Marmalade STT")[0].performClick()
+        rule.waitForIdle()
+        assertEquals("service:app.marmalade.stt/.Service", voice.engine)
+        shot("11-voice-input")
+        text("Done").performClick()
+        text("Tuck under").assertIsDisplayed()
     }
 
     // ---- The sync file ----

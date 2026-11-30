@@ -31,7 +31,7 @@ Every gesture has a visible button too, so nothing depends on knowing it.
 TalkBack users get the same actions as custom accessibility actions on each note
 (Move up, Move down, Move to top, Done, Throw away), and the box opens with a single tap.
 
-The ⋮ menu has the gesture map, the **Sync file**, a way to bring back the sample notes, and **Start fresh**.
+The ⋮ menu has the gesture map, **Voice input**, the **Sync file**, a way to bring back the sample notes, and **Start fresh**.
 
 ### Home-screen widgets
 
@@ -42,9 +42,15 @@ The ⋮ menu has the gesture map, the **Sync file**, a way to bring back the sam
 
 ![](screenshots/9b-quick-note-widgets.png)
 
-Dictation uses the phone's speech recogniser (asks for the microphone the first time). On a phone
+Dictation uses the phone's default voice input (asks for the microphone the first time). On a phone
 without one it falls back to the phone's voice-typing screen, and failing that says so and raises
 the keyboard.
+
+⋮ → **Voice input…** picks another speech-to-text app just for Stack, e.g. an on-device one like
+Marmalade STT so your voice never leaves the phone. It lists every installed recognition service
+(listens inside Stack, words land on the note) and every app with its own listening screen.
+
+![](screenshots/11-voice-input.png)
 
 Widgets are drawn by the launcher, which can only use system fonts. So the widgets'
 text is drawn inside the app with the app's own fonts (Caveat and Inter) into images
@@ -129,7 +135,7 @@ Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK
 | `ui/StackApp.kt` | App bar, navigation between views, snackbar, the drag tracker |
 | `ui/DeskScreen.kt`, `WriteScreen.kt`, `FanScreen.kt`, `ProjectsScreen.kt`, `DoneScreen.kt`, `GesturesScreen.kt` | One file per view in the design |
 | `ui/Reorder.kt` | The lifted-note drag: where it lands, which drop zone it's over |
-| `ui/Voice.kt` | Dictating a note through the phone's speech recogniser |
+| `ui/Voice.kt`, `ui/VoiceScreen.kt` | Dictating a note, and choosing which speech-to-text app does it |
 | `ui/SyncScreen.kt` | Setting up the sync file |
 | `widget/` | Glance home-screen widgets; `WidgetText.kt` draws their text with the app's fonts; `QuickNoteWidgets.kt` the 1×1 new-note and dictate stickies |
 
