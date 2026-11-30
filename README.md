@@ -3,7 +3,7 @@
 The idea comes from the article [ratfactor.com/stack](https://ratfactor.com/stack/).
 
 A to-do app for Android that works like a pile of sticky notes. You only ever see the
-note on top. Finish it and fling it onto the done pile; anything urgent gets stuck on top.
+note on top. Finish it, crumple it up and throw it onto the done pile; anything urgent gets stuck on top.
 Projects live in a separate cardboard box, where only the top one shows.
 
 | Desk | Writing a note | Spread out | Project box | Done pile |
@@ -22,17 +22,26 @@ Every gesture has a visible button too, so nothing depends on knowing it.
 | Tap the pad | Write a note, then **Stick on top** or **Tuck under** the whole stack. Notes have no length limit; long ones are written smaller |
 | Tap **Voice** (next to the pad) | Dictate a new note: it opens and starts listening straight away, like the mic widget |
 | Tap a note (top task, a note in **Spread out**, or the top project) | Edit it in place; it keeps its position. Saving it empty asks whether to throw it away |
-| Fling the top note sideways | Done: it goes on the done pile (Undo in the snackbar) |
+| Drag the top note | It crumples up the further you pull it; bring it back and it smooths out again |
+| Let go of it far out, or throw it (any direction) | Done: it balls up, flies off and lands on the done pile (Undo in the snackbar). The **Done** button does the same |
 | Hold the top note | Lift it into the spread-out stack and drop it anywhere |
 | Hold a note in **Spread out**, or grab its handle | Drag to reorder; drop on **Done** or **Throw away** |
 | Hold **Hold to open the box** for 0.7 s | Open the project box to reorder projects |
-| Tap the done pile | Search finished notes, copy one back onto the stack, or delete one for good (asks first) |
+| Tap the done pile | Search finished notes, copy one back onto the stack, or delete one for good (asks first). Each note there is smoothed out again, with the creases it got when it was crumpled |
 | Tap the mic on a note you're writing | Dictate it: the words appear on the note as you say them. Tap again to stop |
 
 TalkBack users get the same actions as custom accessibility actions on each note
 (Move up, Move down, Move to top, Done, Throw away), and the box opens with a single tap.
 
-The ⋮ menu has the gesture map, **Voice input**, the **Sync file**, a way to bring back the sample notes, and **Start fresh**.
+| Starting to crumple | Balled up, ready to throw | Smoothed out on the done pile |
+|---|---|---|
+| ![](screenshots/1c-crumpling.png) | ![](screenshots/1d-crumpled.png) | ![](screenshots/5-done.png) |
+
+The paper rustles as it crumples and whooshes when thrown. ⋮ → **Paper sounds** turns that off.
+The sounds play at media volume and stay quiet while the phone is on silent or vibrate. They're
+synthesised by `scripts/make_sounds.py` (no recordings), into `app/src/main/res/raw/`.
+
+The ⋮ menu has the gesture map, **Voice input**, the **Sync file**, **Paper sounds**, a way to bring back the sample notes, and **Start fresh**.
 
 ### Home-screen widgets
 
@@ -136,6 +145,8 @@ Needs JDK 17+ and the Android SDK (platform 36). Point `ANDROID_HOME` at the SDK
 | `ui/StackApp.kt` | App bar, navigation between views, snackbar, the drag tracker |
 | `ui/DeskScreen.kt`, `WriteScreen.kt`, `FanScreen.kt`, `ProjectsScreen.kt`, `DoneScreen.kt`, `GesturesScreen.kt` | One file per view in the design |
 | `ui/Reorder.kt` | The lifted-note drag: where it lands, which drop zone it's over |
+| `ui/Crumple.kt` | Crumpling a note: its creases (seeded by the note's id), the folded mesh on the desk, and the smoothed-out look on the done pile |
+| `ui/PaperSounds.kt` | The crinkle and toss sounds, and the setting that turns them off |
 | `ui/Voice.kt`, `ui/VoiceScreen.kt` | Dictating a note, and choosing which speech-to-text app does it |
 | `ui/SyncScreen.kt` | Setting up the sync file |
 | `widget/` | Glance home-screen widgets; `WidgetText.kt` draws their text with the app's fonts; `QuickNoteWidgets.kt` the 1×1 new-note and dictate stickies |

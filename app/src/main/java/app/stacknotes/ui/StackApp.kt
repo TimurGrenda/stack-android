@@ -42,7 +42,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,6 +89,7 @@ fun StackApp(
     now: () -> Long = System::currentTimeMillis,
     sync: FileSync? = null,
     voice: VoiceInput = rememberVoiceInput(),
+    sounds: PaperSounds = rememberPaperSounds(),
 ) {
     val state by store.state.collectAsState()
     val syncStatus by (sync?.sync ?: NoSync).collectAsState()
@@ -205,6 +211,7 @@ fun StackApp(
                 onClear = { confirm = Confirm.StartFresh },
                 onSync = if (sync != null) ({ syncNotice = null; overlay = Overlay.SYNC }) else null,
                 onVoice = { overlay = Overlay.VOICE },
+                sounds = sounds,
             )
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val list = state.list(kind)
@@ -223,6 +230,7 @@ fun StackApp(
                             onDone = { query = ""; overlay = Overlay.DONE },
                             onLift = { overlay = Overlay.FAN },
                             onEdit = { startEdit(it) },
+                            sounds = sounds,
                         )
                     } else {
                         ProjectsScreen(
@@ -359,7 +367,16 @@ fun StackApp(
 private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 
 @Composable
-private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore: () -> Unit, onClear: () -> Unit, onSync: (() -> Unit)?, onVoice: () -> Unit) {
+private fun AppBar(
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    onHelp: () -> Unit,
+    onRestore: () -> Unit,
+    onClear: () -> Unit,
+    onSync: (() -> Unit)?,
+    onVoice: () -> Unit,
+    sounds: PaperSounds,
+) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
@@ -382,6 +399,21 @@ private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore
                 DropdownMenuItem(text = { Text("How it works", style = ui(15, color = C.Text)) }, onClick = { menu = false; onHelp() })
                 DropdownMenuItem(text = { Text("Voice input…", style = ui(15, color = C.Text)) }, onClick = { menu = false; onVoice() })
                 if (onSync != null) DropdownMenuItem(text = { Text("Sync file…", style = ui(15, color = C.Text)) }, onClick = { menu = false; onSync() })
+                // A switch: the menu stays open so the tick can be seen to change.
+                DropdownMenuItem(
+                    text = { Text("Paper sounds", style = ui(15, color = C.Text)) },
+                    trailingIcon = {
+                        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                            if (sounds.enabled) StrokeIcon(Paths.Check, C.Note, size = 20.dp, stroke = 2.4f)
+                        }
+                    },
+                    onClick = { sounds.enabled = !sounds.enabled },
+                    modifier = Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(sounds.enabled)
+                        stateDescription = if (sounds.enabled) "On" else "Off"
+                    },
+                )
                 DropdownMenuItem(text = { Text("Bring back the sample notes", style = ui(15, color = C.Text)) }, onClick = { menu = false; onRestore() })
                 DropdownMenuItem(text = { Text("Start fresh…", style = ui(15, color = C.Trash)) }, onClick = { menu = false; onClear() })
             }

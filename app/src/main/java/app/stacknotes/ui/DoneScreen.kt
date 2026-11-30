@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.stacknotes.model.Kind
@@ -110,12 +110,16 @@ fun DoneScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(shown, key = { _, d -> d.id }) { i, d ->
+                // Each note was crumpled and thrown; here it's smoothed out again, creases and all.
+                val creases = remember(d.id) { Creases(d.id) }
+                val shape = remember(creases) { SmoothedOutShape(creases) }
                 Column(
                     Modifier
                         .aspectRatio(1f)
                         .rotate(Tilts[i % 4])
-                        .shadow(6.dp, RoundedCornerShape(3.dp))
-                        .background(C.Note, RoundedCornerShape(3.dp))
+                        .shadow(6.dp, shape)
+                        .background(C.NoteSmoothed, shape)
+                        .drawBehind { drawSmoothedOut(creases) }
                         .padding(top = 12.dp, bottom = 8.dp),
                 ) {
                     BasicText(
@@ -125,7 +129,7 @@ fun DoneScreen(
                     )
                     BasicText(
                         d.text,
-                        style = hand(21f, C.Ink, lineHeight = 1.1f).copy(textDecoration = TextDecoration.LineThrough),
+                        style = hand(21f, C.Ink, lineHeight = 1.1f),
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 14.dp, end = 12.dp, top = 4.dp),
                     )
