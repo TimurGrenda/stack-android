@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from the design's quick-add widget: a 60×60 sticky, tilted, on a 76×76 cell. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="76dp" android:height="76dp" android:viewportWidth="76" android:viewportHeight="76">
+    <group android:rotation="-5" android:pivotX="38" android:pivotY="38">
+        <path android:fillColor="#09000000" android:pathData="M10,8H66A6,6 0 0 1 72,14V70A6,6 0 0 1 66,76H10A6,6 0 0 1 4,70V14A6,6 0 0 1 10,8Z" />
+        <path android:fillColor="#0B000000" android:pathData="M10,9H66A5,5 0 0 1 71,14V70A5,5 0 0 1 66,75H10A5,5 0 0 1 5,70V14A5,5 0 0 1 10,9Z" />
+        <path android:fillColor="#0F000000" android:pathData="M10,10H66A4,4 0 0 1 70,14V70A4,4 0 0 1 66,74H10A4,4 0 0 1 6,70V14A4,4 0 0 1 10,10Z" />
+        <path android:fillColor="#14000000" android:pathData="M10,11H66A3,3 0 0 1 69,14V70A3,3 0 0 1 66,73H10A3,3 0 0 1 7,70V14A3,3 0 0 1 10,11Z" />
+        <path android:fillColor="#17000000" android:pathData="M10,11.7H66A2.3,2.3 0 0 1 68.3,14V70A2.3,2.3 0 0 1 66,72.3H10A2.3,2.3 0 0 1 7.7,70V14A2.3,2.3 0 0 1 10,11.7Z" />
+        <path android:fillColor="#30000000" android:pathData="M10,8.8H66A2.5,2.5 0 0 1 68.5,11.3V67.3A2.5,2.5 0 0 1 66,69.8H10A2.5,2.5 0 0 1 7.5,67.3V11.3A2.5,2.5 0 0 1 10,8.8Z" />
+        <path android:fillColor="#F7E27A" android:pathData="M10,8H66A2,2 0 0 1 68,10V66A2,2 0 0 1 66,68H10A2,2 0 0 1 8,66V10A2,2 0 0 1 10,8Z" />
+        <path android:fillColor="#123C2D00" android:pathData="M10,8H66A2,2 0 0 1 68,10V20H8V10A2,2 0 0 1 10,8Z" />
+        <group android:translateX="24" android:translateY="27" android:scaleX="1.1667" android:scaleY="1.1667">
+            <path android:strokeColor="#5C5230" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12 5v14M5 12h14" />
+        </group>
+    </group>
+</vector>

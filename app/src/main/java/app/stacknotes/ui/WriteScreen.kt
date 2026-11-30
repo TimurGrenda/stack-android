@@ -1,6 +1,14 @@
 package app.stacknotes.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,6 +72,8 @@ fun WriteScreen(
     editIndex: Int? = null,
     onSave: () -> Unit = {},
     autoFocus: Boolean = true,
+    voice: VoiceInput? = null,
+    onMic: () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
     val editing = editIndex != null
@@ -73,7 +83,9 @@ fun WriteScreen(
     if (field.text != draft) field = TextFieldValue(draft, TextRange(draft.length))
     val keyboard = LocalSoftwareKeyboardController.current
     // Focus the note and raise the keyboard, so you can write straight away.
-    LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus(); keyboard?.show() } }
+    // Not while dictating: then the words land on the note as they're heard, and the keyboard would hide them.
+    LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus(); keyboard?.show() } }
+    LaunchedEffect(voice?.listening) { if (voice?.listening == true) keyboard?.hide() }
     // The pile under the note: the rest of the stack, without the note being edited.
     val under = if (editing) list.filterIndexed { i, _ -> i != editIndex } else list
     val label = when {
@@ -120,15 +132,29 @@ fun WriteScreen(
                                         .semantics { contentDescription = label },
                                 )
                             }
-                            BasicText(
-                                "${draft.length} / ${StackState.MAX_TEXT}",
-                                style = ui(12, FontWeight.SemiBold, C.InkSoft),
-                                modifier = Modifier.padding(start = (26 * scale).dp, end = 20.dp, bottom = 16.dp),
-                            )
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = (26 * scale).dp, end = 8.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                BasicText(
+                                    "${draft.length} / ${StackState.MAX_TEXT}",
+                                    style = ui(12, FontWeight.SemiBold, C.InkSoft),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (voice != null) MicButton(voice.listening, voice.level, onMic)
+                            }
                         }
                     }
                 }
-                BasicText(
+                val voiceLine = when {
+                    voice?.listening == true -> "Listening… say the note"
+                    else -> voice?.message
+                }
+                if (voiceLine != null) BasicText(
+                    voiceLine,
+                    style = ui(13, FontWeight.SemiBold, C.Note).copy(textAlign = TextAlign.Center),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                ) else BasicText(
                     when {
                         editIndex == 0 -> "Editing the top note. It stays where it is."
                         editIndex != null -> "Editing note ${editIndex + 1} of ${list.size}. It stays where it is."
@@ -161,5 +187,29 @@ fun WriteScreen(
             }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets.ime)))
+    }
+}
+
+/** Dictate into the note. Filled while listening, with a ring that follows the voice. */
+@Composable
+private fun MicButton(listening: Boolean, level: Float, onClick: () -> Unit) {
+    val ring by animateFloatAsState(if (listening) level else 0f, label = "mic level")
+    Box(
+        Modifier
+            .size(44.dp)
+            .drawBehind {
+                if (listening) drawCircle(C.Ink.copy(alpha = 0.16f), radius = size.minDimension / 2 * (0.82f + 0.35f * ring))
+            }
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = if (listening) "Stop dictating" else "Dictate the note" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(34.dp).background(if (listening) C.Ink else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            StrokeIcon(Paths.Mic, if (listening) C.Note else C.InkSoft, size = 20.dp, stroke = 2.1f)
+        }
     }
 }

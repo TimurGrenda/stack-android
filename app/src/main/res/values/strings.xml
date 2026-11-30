@@ -4,4 +4,8 @@
     <string name="widget_task_description">The task on top of your stack, with a Done button.</string>
     <string name="widget_project_label">Stack: current project</string>
     <string name="widget_project_description">The project on top of the box.</string>
+    <string name="widget_write_label">Stack: new note</string>
+    <string name="widget_write_description">A sticky with a plus: write a new note.</string>
+    <string name="widget_dictate_label">Stack: dictate a note</string>
+    <string name="widget_dictate_description">A sticky with a mic: say a new note.</string>
 </resources>

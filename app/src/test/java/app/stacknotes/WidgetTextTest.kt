@@ -83,6 +83,23 @@ class WidgetTextTest {
         assertEquals(true, short.widthDp < 60f) // fits: no fade, no padding
     }
 
+    /** The two 1×1 quick-add widgets, on the design's home-screen green, at 76dp cells. */
+    @Test fun quickNoteWidgets() {
+        val d = ctx.resources.displayMetrics.density
+        val cell = (76 * d).toInt()
+        val out = Bitmap.createBitmap(cell * 2 + (13 * d).toInt() + 2 * (20 * d).toInt(), cell + 2 * (20 * d).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(out).apply { drawColor(0xFF33413B.toInt()) }
+        listOf(R.drawable.quick_note_write, R.drawable.quick_note_dictate).forEachIndexed { i, res ->
+            val x = (20 * d).toInt() + i * (cell + (13 * d).toInt())
+            val y = (20 * d).toInt()
+            androidx.core.content.ContextCompat.getDrawable(ctx, res)!!.apply { setBounds(x, y, x + cell, y + cell) }.draw(c)
+        }
+        // The sticky's yellow is there, not just the shadow.
+        assertEquals(0xFFF7E27A.toInt(), out.getPixel((20 * d + 38 * d).toInt(), (20 * d + 20 * d).toInt()))
+        val dir = File(System.getProperty("screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
+        File(dir, "9b-quick-note-widgets.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun sample() {
         val samples = listOf("Buy wall anchors", "Купить дюбели для полки", "Reply to the landlord about Friday and the rent")
         val bmps = samples.map { render(it) }

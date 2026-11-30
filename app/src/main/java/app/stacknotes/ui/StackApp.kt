@@ -51,7 +51,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import app.stacknotes.data.FileCheck
+import app.stacknotes.data.FileSync
 import app.stacknotes.data.StackStore
+import app.stacknotes.data.SyncStatus
+import app.stacknotes.model.StackState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import app.stacknotes.model.Kind
 import app.stacknotes.model.Note
 import app.stacknotes.model.Removal
@@ -59,10 +70,12 @@ import app.stacknotes.model.StackOps
 import kotlinx.coroutines.delay
 
 enum class Tab { DESK, PROJECTS }
-enum class Overlay { WRITE, FAN, DONE, HELP }
+enum class Overlay { WRITE, FAN, DONE, HELP, SYNC, VOICE }
 
-/** Where the app opens: the design's five starting views. */
-data class Start(val tab: Tab = Tab.DESK, val overlay: Overlay? = null, val draft: String = "")
+/** Where the app opens: the design's five starting views. [dictate]: start listening for the note. */
+data class Start(val tab: Tab = Tab.DESK, val overlay: Overlay? = null, val draft: String = "", val dictate: Boolean = false)
+
+private val NoSync = MutableStateFlow(SyncStatus())
 
 @Composable
 fun StackApp(
@@ -70,8 +83,17 @@ fun StackApp(
     start: Start = Start(),
     launch: Pair<Int, Start>? = null,
     now: () -> Long = System::currentTimeMillis,
+    sync: FileSync? = null,
+    voice: VoiceInput = rememberVoiceInput(),
 ) {
     val state by store.state.collectAsState()
+    val syncStatus by (sync?.sync ?: NoSync).collectAsState()
+    var syncNotice by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    // Each ask to dictate (from the mic widget) starts listening once the write screen is up.
+    var dictateAsk by rememberSaveable { mutableIntStateOf(if (start.dictate) 1 else 0) }
+    var dictateHandled by rememberSaveable { mutableIntStateOf(0) }
+    var dictating by rememberSaveable { mutableStateOf(start.dictate) }
     var tab by rememberSaveable { mutableStateOf(start.tab) }
     var overlay by rememberSaveable { mutableStateOf(start.overlay) }
     var draft by rememberSaveable { mutableStateOf(start.draft) }
@@ -86,8 +108,44 @@ fun StackApp(
 
     // Widget taps re-open the app on a given view.
     LaunchedEffect(launch?.first) {
-        launch?.second?.let { tab = it.tab; overlay = it.overlay; draft = it.draft }
+        launch?.second?.let {
+            tab = it.tab; overlay = it.overlay; draft = it.draft; editId = null
+            dictating = it.dictate
+            if (it.dictate) dictateAsk++
+        }
     }
+    fun dictate() {
+        dictating = true
+        val before = draft
+        voice.start { words -> draft = dictatedNote(before, words, StackState.MAX_TEXT) }
+    }
+    // Once per ask: turning the phone mid-note doesn't start listening again.
+    LaunchedEffect(dictateAsk) {
+        if (dictateAsk > dictateHandled && overlay == Overlay.WRITE) { dictateHandled = dictateAsk; dictate() }
+    }
+    // Closing the note stops listening.
+    LaunchedEffect(overlay) { if (overlay != Overlay.WRITE) { voice.cancel(); dictating = false } }
+
+    fun useFile(uri: Uri) {
+        val s = sync ?: return
+        syncNotice = null
+        scope.launch {
+            when (val c = s.check(uri.toString())) {
+                FileCheck.Empty -> s.link(uri.toString(), replacePhone = false)
+                is FileCheck.Notes -> {
+                    val phoneEmpty = state.tasks.isEmpty() && state.projects.isEmpty() && state.doneTasks.isEmpty() && state.doneProjects.isEmpty()
+                    if (phoneEmpty || c.state == state) s.link(uri.toString(), replacePhone = true)
+                    else confirm = Confirm.UseFile(uri.toString(), c.name, c.state.tasks.size, c.state.projects.size)
+                }
+                is FileCheck.NotStack -> syncNotice = "“${c.name}” isn’t a Stack sync file, so it was left alone. Pick another, or create a new one."
+                is FileCheck.Failed -> syncNotice = c.message
+            }
+        }
+    }
+    val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) { syncNotice = null; sync?.link(uri.toString(), replacePhone = false) }
+    }
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::useFile) }
     LaunchedEffect(snack) {
         if (snack != null) { delay(4500); snack = null }
     }
@@ -146,6 +204,8 @@ fun StackApp(
                 onHelp = { overlay = Overlay.HELP },
                 onRestore = { store.restoreSamples(); snack = null },
                 onClear = { confirm = Confirm.StartFresh },
+                onSync = if (sync != null) ({ syncNotice = null; overlay = Overlay.SYNC }) else null,
+                onVoice = { overlay = Overlay.VOICE },
             )
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val list = state.list(kind)
@@ -179,6 +239,10 @@ fun StackApp(
                         draft = draft,
                         editIndex = editId?.let { id -> list.indexOfFirst { it.id == id }.takeIf { it >= 0 } },
                         onDraft = { draft = it.take(60) },
+                        voice = voice,
+                        onMic = { if (voice.listening) voice.stop() else dictate() },
+                        // Keyboard up, unless the note is being dictated (then only if dictation couldn't start).
+                        autoFocus = !dictating || (!voice.listening && voice.message != null),
                         onCancel = { closeWrite() },
                         onStick = { onTop -> store.add(kind, draft, onTop); closeWrite() },
                         onSave = {
@@ -211,12 +275,28 @@ fun StackApp(
                         onClose = { overlay = null },
                     )
                     Overlay.HELP -> GesturesScreen(onClose = { overlay = null })
+                    Overlay.VOICE -> VoiceScreen(
+                        engines = remember { voice.engines() },
+                        selected = voice.engine,
+                        onSelect = { voice.chooseEngine(it) },
+                        onClose = { overlay = null },
+                    )
+                    Overlay.SYNC -> SyncScreen(
+                        status = syncStatus,
+                        notice = syncNotice,
+                        now = now,
+                        onCreate = { runCatching { createFile.launch("stack.json") }.onFailure { syncNotice = "This phone has no file picker to create the file with." } },
+                        onOpen = { runCatching { openFile.launch(arrayOf("*/*")) }.onFailure { syncNotice = "This phone has no file picker to choose a file with." } },
+                        onSyncNow = { sync?.syncNow() },
+                        onUnlink = { confirm = Confirm.StopSync },
+                        onClose = { overlay = null },
+                    )
                 }
             }
         }
 
         val current = snack
-        if (current != null && overlay != Overlay.WRITE && overlay != Overlay.DONE && overlay != Overlay.HELP && reorder.active == null) {
+        if (current != null && (overlay == null || overlay == Overlay.FAN) && reorder.active == null) {
             val bottom = when {
                 overlay == null && tab == Tab.DESK -> 212.dp
                 overlay == Overlay.FAN -> 100.dp
@@ -255,12 +335,30 @@ fun StackApp(
                 onNo = { confirm = null },
                 onYes = { store.clearAll(); snack = null; overlay = null; editId = null; confirm = null },
             )
+            is Confirm.UseFile -> ConfirmDialog(
+                title = "Use the notes in this file?",
+                body = "“${c.name}” has ${count(c.tasks, "task")} and ${count(c.projects, "project")}. Replace the notes on this phone with them, or combine both and keep every note.",
+                noText = "Combine both", yesText = "Replace this phone’s",
+                onNo = { sync?.link(c.uri, replacePhone = false); confirm = null },
+                onYes = { sync?.link(c.uri, replacePhone = true); confirm = null },
+                onDismiss = { confirm = null },
+            )
+            Confirm.StopSync -> ConfirmDialog(
+                title = "Stop syncing?",
+                body = "Your notes stay on this phone. “${syncStatus.name}” is left as it is, and stops getting changes.",
+                noText = "Keep syncing", yesText = "Stop syncing",
+                onNo = { confirm = null },
+                onYes = { sync?.unlink(); confirm = null },
+            )
         }
     }
 }
 
 @Composable
-private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore: () -> Unit, onClear: () -> Unit) {
+private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
+
+@Composable
+private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore: () -> Unit, onClear: () -> Unit, onSync: (() -> Unit)?, onVoice: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
@@ -281,6 +379,8 @@ private fun AppBar(tab: Tab, onTab: (Tab) -> Unit, onHelp: () -> Unit, onRestore
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = C.Raised) {
                 DropdownMenuItem(text = { Text("How it works", style = ui(15, color = C.Text)) }, onClick = { menu = false; onHelp() })
+                DropdownMenuItem(text = { Text("Voice input…", style = ui(15, color = C.Text)) }, onClick = { menu = false; onVoice() })
+                if (onSync != null) DropdownMenuItem(text = { Text("Sync file…", style = ui(15, color = C.Text)) }, onClick = { menu = false; onSync() })
                 DropdownMenuItem(text = { Text("Bring back the sample notes", style = ui(15, color = C.Text)) }, onClick = { menu = false; onRestore() })
                 DropdownMenuItem(text = { Text("Start fresh…", style = ui(15, color = C.Trash)) }, onClick = { menu = false; onClear() })
             }
