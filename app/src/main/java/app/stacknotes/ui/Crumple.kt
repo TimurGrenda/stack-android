@@ -183,7 +183,7 @@ class Creases(seed: Long) {
  * Draws a crumpled note: the sheet as a fine mesh pinned to the facets of [Creases], each facet moved
  * and lit as the paper folds. Shared mesh buffers, so a frame allocates nothing.
  */
-private class CrumpleMesh(private val creases: Creases, val cols: Int = 36) {
+internal class CrumpleMesh(private val creases: Creases, val cols: Int = 36) {
     private val vertices = (cols + 1) * (cols + 1)
     private val vFacet = IntArray(vertices)
     private val w0 = FloatArray(vertices)

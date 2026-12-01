@@ -122,12 +122,24 @@ Android 14 emulator (Pixel 7 profile) on every push to `main`. They use the real
 real swipes and holds, and pin both widgets to the real home screen. Each step saves a
 screenshot, and the whole run is screen-recorded.
 
-`FrameRateTest` drags the top note out until it's balled up and back, and throws it, while
-reading Android's frame metrics. It fails if the animation drops under 30 fps or the main
-thread's work per frame (input, animation, layout, recording the drawing) goes over 8 ms at
-the 90th percentile or 16 ms at the 99th. Every frame's timings are saved as
-`frame-times-*.txt` with the screenshots. The GPU's share isn't checked: the CI emulator draws
-in software, so its GPU times say nothing about a phone. Results go to the `emulator-output`
+`FrameRateTest` measures how smooth crumpling is, from Android's frame metrics while a real
+finger drags the top note out until it's balled up and back, and throws it. It first scrolls the
+"How it works" list as a yardstick for the device, then fails if crumpling drops the frame rate
+(on a phone: under 50 fps), or the main thread's work per frame goes over 8 ms (p90) / 16 ms (p99),
+or a whole frame costs more than about twice an ordinary one. Every frame's timings are saved as
+`frame-times-*.txt` in `emulator-output`.
+
+The CI emulator draws in software and scrolls even a plain list at ~15 fps, so smoothness can't
+be told apart there: the test saves the numbers and is reported as skipped. To check it, run it
+on a phone over USB:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.stacknotes.FrameRateTest
+```
+
+Everywhere, `CrumpleTest` keeps the main thread's part of each crumpling frame (folding the
+mesh) under 0.5 ms. The emulator workflow can also be started by hand for one test class
+(input `only`, e.g. `app.stacknotes.FrameRateTest`). Results go to the `emulator-output`
 artifact and to the `ci/emulator` branch.
 
 ## Build locally

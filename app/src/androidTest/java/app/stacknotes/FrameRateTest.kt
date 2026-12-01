@@ -14,6 +14,7 @@ import app.stacknotes.data.StackRepository
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +26,10 @@ import org.junit.runner.RunWith
  * Each run first measures an ordinary screen scrolling on the same device ([baseline]) and holds
  * the crumpling to that: frame rate, the main thread's work per frame (input, animation, layout,
  * recording the drawing: what makes a drag lag behind the finger) and the whole frame's cost.
- * So it means the same on a phone and on the CI emulator, which draws in software and is slow.
+ * On a device that can't scroll that list smoothly either (the CI emulator: software GPU, ~15 fps)
+ * nothing can be told apart, so there the test only saves the numbers and is reported as skipped.
+ * Run it on a phone to check smoothness:
+ *   ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.stacknotes.FrameRateTest
  * Every frame's numbers are saved as frame-times-*.txt next to the screenshots.
  */
 @RunWith(AndroidJUnit4::class)
@@ -135,6 +139,13 @@ class FrameRateTest {
         val s = Stats(name, frames)
         save(name, s, frames)
         val report = "${s.line}\n${base.line}"
+        // A device that can't scroll a plain list smoothly can't tell a smooth animation from a
+        // janky one: the CI emulator draws in software and scrolls at ~15 fps, with the main thread
+        // stalling at random while the software GPU hogs the CPU. There the numbers are only saved.
+        assumeTrue(
+            "$report\nThis device can't draw an ordinary screen smoothly, so smoothness can't be measured here",
+            base.fps >= 40 && base.main90 <= 12,
+        )
         // Frames keep coming as fast as on an ordinary screen (a phone: 50+ fps)...
         assertTrue("$report\nFrame rate dropped", s.fps >= minOf(50.0, base.fps * 0.75))
         // ...the main thread leaves room in each frame, so the note keeps up with the finger...
