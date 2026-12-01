@@ -42,6 +42,8 @@ import app.stacknotes.data.StackRepository
 internal val NoteYellow = Color(0xFFF7E27A)
 internal val NoteInk = Color(0xFF2B2618)
 internal val NoteInkSoft = Color(0xFF5C5230)
+/** The glue band at the top of a sticky, as in the app. */
+internal val NoteBand = Color(0x123C2D00)
 
 /** Text drawn with the app's fonts (see [WidgetText]), shown at its exact size. */
 @Composable
@@ -67,7 +69,7 @@ internal fun WidgetLabel(
     )
 }
 
-/** 2×2: the top task, a pad to write a new one, and a Done button. */
+/** 2×2: the top task on a sticky note, and a Done button. Nothing else. */
 class TaskWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
@@ -75,64 +77,43 @@ class TaskWidget : GlanceAppWidget() {
         val repo = StackRepository.get(context)
         provideContent {
             val state by repo.state.collectAsState()
-            Content(context, state.tasks.map { it.text })
+            Content(context, state.tasks.firstOrNull()?.text)
         }
     }
 
     @Composable
-    private fun Content(context: Context, tasks: List<String>) {
+    private fun Content(context: Context, top: String?) {
         val size = LocalSize.current
-        val empty = tasks.isEmpty()
-        val under = when {
-            empty -> ""
-            tasks.size == 1 -> "last one"
-            else -> "${tasks.size - 1} under"
-        }
-        val innerW = size.width.value - 26f
-        val textH = (size.height.value - 86f).coerceAtLeast(26f)
+        val bandH = (size.height.value * 0.12f).coerceIn(14f, 26f)
+        val innerW = size.width.value - 28f
+        val textH = (size.height.value - bandH - 68f).coerceAtLeast(26f)
+        val textSize = 23f * app.stacknotes.ui.noteTextFit(top.orEmpty()).coerceAtLeast(0.7f)
         Column(
             GlanceModifier
                 .fillMaxSize()
-                .cornerRadius(20.dp)
-                .background(NoteYellow)
-                .padding(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+                .cornerRadius(6.dp)
+                .background(NoteYellow),
         ) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                WidgetLabel("TASK", WidgetText.Face.INTER_BOLD, 10f, NoteInkSoft, innerW / 2, letterSpacingEm = 0.12f)
-                Spacer(GlanceModifier.defaultWeight())
-                WidgetLabel(under, WidgetText.Face.INTER_SEMIBOLD, 10f, NoteInkSoft, innerW / 2)
-            }
+            // The sticky's glue band along the top.
+            Spacer(GlanceModifier.fillMaxWidth().height(bandH.dp).background(NoteBand))
             Box(
                 GlanceModifier
                     .defaultWeight()
                     .fillMaxWidth()
-                    .padding(top = 4.dp)
+                    .padding(start = 14.dp, end = 14.dp, top = 6.dp)
                     .clickable(actionStartActivity(MainActivity.intent(context, MainActivity.START_DESK))),
             ) {
-                WidgetLabel(
-                    if (empty) "All clear" else tasks.first(),
-                    WidgetText.Face.HAND, 23f, NoteInk, innerW, textH, lineHeightSp = 25f,
-                )
+                WidgetLabel(top ?: "All clear", WidgetText.Face.HAND, textSize, NoteInk, innerW, textH, lineHeightSp = textSize + 2f)
             }
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    GlanceModifier
-                        .size(44.dp)
-                        .cornerRadius(22.dp)
-                        .clickable(actionStartActivity(MainActivity.intent(context, MainActivity.START_WRITE)))
-                        .semantics { contentDescription = "Write a new task" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(ImageProvider(R.drawable.widget_plus), contentDescription = null, modifier = GlanceModifier.size(22.dp))
-                }
+            Row(GlanceModifier.fillMaxWidth().padding(end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(GlanceModifier.defaultWeight())
                 Box(
                     GlanceModifier
                         .size(44.dp)
                         .cornerRadius(22.dp)
-                        .background(if (empty) NoteInk.copy(alpha = 0.35f) else NoteInk)
-                        .then(if (empty) GlanceModifier else GlanceModifier.clickable(actionRunCallback<DoneAction>()))
-                        .semantics { contentDescription = if (empty) "No task to finish" else "Mark “${tasks.first()}” done" },
+                        .background(if (top == null) NoteInk.copy(alpha = 0.35f) else NoteInk)
+                        .then(if (top == null) GlanceModifier else GlanceModifier.clickable(actionRunCallback<DoneAction>()))
+                        .semantics { contentDescription = if (top == null) "No task to finish" else "Mark “$top” done" },
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(ImageProvider(R.drawable.widget_check), contentDescription = null, modifier = GlanceModifier.size(20.dp))

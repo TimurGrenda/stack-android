@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Stack</string>
     <string name="widget_task_label">Stack: top task</string>
-    <string name="widget_task_description">The task on top of your stack, with a Done button.</string>
+    <string name="widget_task_description">The task on top of your stack on a sticky, with a Done button.</string>
     <string name="widget_project_label">Stack: current project</string>
     <string name="widget_project_description">The project on top of the box.</string>
     <string name="widget_write_label">Stack: new note</string>

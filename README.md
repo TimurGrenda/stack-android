@@ -19,7 +19,8 @@ Every gesture has a visible button too, so nothing depends on knowing it.
 
 | Gesture | Does |
 |---|---|
-| Tap the pad | Write a note, then **Stick on top** or **Tuck under** the whole stack |
+| Tap the pad | Write a note, then **Stick on top** or **Tuck under** the whole stack. Notes have no length limit; long ones are written smaller |
+| Tap **Voice** (next to the pad) | Dictate a new note: it opens and starts listening straight away, like the mic widget |
 | Tap a note (top task, a note in **Spread out**, or the top project) | Edit it in place; it keeps its position. Saving it empty asks whether to throw it away |
 | Fling the top note sideways | Done: it goes on the done pile (Undo in the snackbar) |
 | Hold the top note | Lift it into the spread-out stack and drop it anywhere |
@@ -35,7 +36,7 @@ The ⋮ menu has the gesture map, **Voice input**, the **Sync file**, a way to b
 
 ### Home-screen widgets
 
-- **Stack: top task** (2×2): the top task with a Done button and a + to write a new one.
+- **Stack: top task** (2×2): just the sticky with the top task and a Done button. Tap the task to open the app.
 - **Stack: current project** (2×1, resizable): the top project in its box, on one line that fades out when it's too long; tap to open the box. Made taller, the project gets room to wrap.
 - **Stack: new note** (1×1): a small sticky with a plus. Opens a new note with the keyboard up.
 - **Stack: dictate a note** (1×1): a small sticky with a mic. Opens a new note and starts listening straight away; the keyboard stays down so you can watch the words land. Then **Stick on top** or **Tuck under** as usual.

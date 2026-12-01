@@ -55,7 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.stacknotes.model.Kind
 import app.stacknotes.model.Note
-import app.stacknotes.model.StackState
 
 /**
  * Writing a new note: it hovers over the stack until you stick it on top or tuck it under.
@@ -114,12 +113,12 @@ fun WriteScreen(
                         ) {
                             Box(Modifier.fillMaxWidth().height((34 * scale).dp).background(C.NoteBand))
                             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = (26 * scale).dp, vertical = 4.dp)) {
-                                val style = hand(36 * scale, C.Ink)
+                                val style = hand(36 * scale * noteTextFit(draft), C.Ink)
                                 if (draft.isEmpty()) BasicText("One small thing…", style = style.copy(color = C.Ink.copy(alpha = 0.4f)))
                                 BasicTextField(
                                     value = field,
                                     onValueChange = {
-                                        val text = it.text.replace('\n', ' ').take(StackState.MAX_TEXT)
+                                        val text = it.text.replace('\n', ' ')
                                         field = it.copy(text = text)
                                         if (text != draft) onDraft(text)
                                     },
@@ -136,11 +135,7 @@ fun WriteScreen(
                                 Modifier.fillMaxWidth().padding(start = (26 * scale).dp, end = 8.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                BasicText(
-                                    "${draft.length} / ${StackState.MAX_TEXT}",
-                                    style = ui(12, FontWeight.SemiBold, C.InkSoft),
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Spacer(Modifier.weight(1f))
                                 if (voice != null) MicButton(voice.listening, voice.level, onMic)
                             }
                         }

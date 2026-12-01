@@ -64,7 +64,7 @@ class StackOpsTest {
         val under = StackOps.add(base, Kind.PROJECTS, "p3", onTop = false)
         assertEquals(listOf("p1", "p2", "p3"), under.texts(Kind.PROJECTS))
         assertSame(base, StackOps.add(base, Kind.TASKS, "   ", onTop = true))
-        assertEquals(60, StackOps.add(base, Kind.TASKS, "x".repeat(80), true).tasks.first().text.length)
+        assertEquals(300, StackOps.add(base, Kind.TASKS, "x".repeat(300), true).tasks.first().text.length)
     }
 
     @Test fun `edit rewrites a note where it is`() {

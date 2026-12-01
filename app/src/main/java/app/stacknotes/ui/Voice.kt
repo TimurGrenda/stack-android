@@ -96,12 +96,12 @@ object VoiceEngines {
         if (id.startsWith(SCREEN)) ComponentName.unflattenFromString(id.removePrefix(SCREEN)) else null
 }
 
-/** Joins dictated words onto what the note already says, within the note's length. */
-fun dictatedNote(before: String, words: String, max: Int): String {
+/** Joins dictated words onto what the note already says. */
+fun dictatedNote(before: String, words: String): String {
     val w = words.trim()
     if (w.isEmpty()) return before
     val joined = if (before.isBlank()) w.replaceFirstChar { it.uppercaseChar() } else before.trimEnd() + " " + w
-    return joined.replace('\n', ' ').take(max)
+    return joined.replace('\n', ' ')
 }
 
 /**

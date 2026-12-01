@@ -60,7 +60,6 @@ import app.stacknotes.data.FileCheck
 import app.stacknotes.data.FileSync
 import app.stacknotes.data.StackStore
 import app.stacknotes.data.SyncStatus
-import app.stacknotes.model.StackState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import app.stacknotes.model.Kind
@@ -117,7 +116,7 @@ fun StackApp(
     fun dictate() {
         dictating = true
         val before = draft
-        voice.start { words -> draft = dictatedNote(before, words, StackState.MAX_TEXT) }
+        voice.start { words -> draft = dictatedNote(before, words) }
     }
     // Once per ask: turning the phone mid-note doesn't start listening again.
     LaunchedEffect(dictateAsk) {
@@ -218,6 +217,8 @@ fun StackApp(
                             onPop = { showSnack(store.pop(Kind.TASKS)) },
                             onTuck = { store.tuck(Kind.TASKS) },
                             onWrite = { draft = ""; editId = null; overlay = Overlay.WRITE },
+                            // Same as the mic widget: a fresh note that starts listening straight away.
+                            onDictate = { draft = ""; editId = null; overlay = Overlay.WRITE; dictating = true; dictateAsk++ },
                             onFan = { overlay = Overlay.FAN },
                             onDone = { query = ""; overlay = Overlay.DONE },
                             onLift = { overlay = Overlay.FAN },
@@ -238,7 +239,7 @@ fun StackApp(
                         kind = kind,
                         draft = draft,
                         editIndex = editId?.let { id -> list.indexOfFirst { it.id == id }.takeIf { it >= 0 } },
-                        onDraft = { draft = it.take(60) },
+                        onDraft = { draft = it },
                         voice = voice,
                         onMic = { if (voice.listening) voice.stop() else dictate() },
                         // Keyboard up, unless the note is being dictated (then only if dictation couldn't start).

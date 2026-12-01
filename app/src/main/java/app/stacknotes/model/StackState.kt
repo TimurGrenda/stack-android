@@ -31,10 +31,6 @@ data class StackState(
     /** One more than the largest id in use, so new notes never collide. */
     fun nextId(): Long =
         (sequenceOf(tasks, projects, doneTasks, doneProjects).flatten().maxOfOrNull { it.id } ?: 0L) + 1
-
-    companion object {
-        const val MAX_TEXT = 60
-    }
 }
 
 /** Every change to the stack. Each returns a new state and leaves the input untouched. */
@@ -110,5 +106,5 @@ object StackOps {
     }
 
     fun cleanText(text: String): String =
-        text.replace(Regex("\\s+"), " ").trim().take(StackState.MAX_TEXT)
+        text.replace(Regex("\\s+"), " ").trim()
 }
