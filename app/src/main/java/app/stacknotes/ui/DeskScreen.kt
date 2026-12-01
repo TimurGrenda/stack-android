@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -97,6 +96,7 @@ fun DeskScreen(
     onPop: () -> Unit,
     onTuck: () -> Unit,
     onWrite: () -> Unit,
+    onDictate: () -> Unit,
     onFan: () -> Unit,
     onDone: () -> Unit,
     onLift: () -> Unit,
@@ -242,11 +242,19 @@ fun DeskScreen(
                 }
             }
         }
-        Tray(doneCount = doneCount, onWrite = onWrite, onFan = onFan, onDone = onDone)
+        Tray(doneCount = doneCount, onWrite = onWrite, onDictate = onDictate, onFan = onFan, onDone = onDone)
     }
 }
 
 fun underLabel(n: Int) = if (n <= 1) "last one" else "${n - 1} underneath"
+
+/** Notes have no length limit: longer ones are written smaller, so more of them fits on the sticky. */
+fun noteTextFit(text: String): Float = when {
+    text.length <= 60 -> 1f
+    text.length <= 110 -> 0.8f
+    text.length <= 180 -> 0.66f
+    else -> 0.56f
+}
 
 /** The face of a sticky note: the glue band, the handwriting, and a footer. */
 @Composable
@@ -255,7 +263,7 @@ fun NoteFace(text: String, footer: String, scale: Float = 1f) {
         Box(Modifier.fillMaxWidth().height((34 * scale).dp).background(C.NoteBand))
         BasicText(
             text,
-            style = hand(36 * scale, C.Ink),
+            style = hand(36 * scale * noteTextFit(text), C.Ink),
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = (26 * scale).dp, end = (26 * scale).dp, top = 4.dp),
         )
@@ -269,7 +277,7 @@ fun NoteFace(text: String, footer: String, scale: Float = 1f) {
 }
 
 @Composable
-private fun Tray(doneCount: Int, onWrite: () -> Unit, onFan: () -> Unit, onDone: () -> Unit) {
+private fun Tray(doneCount: Int, onWrite: () -> Unit, onDictate: () -> Unit, onFan: () -> Unit, onDone: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -277,11 +285,11 @@ private fun Tray(doneCount: Int, onWrite: () -> Unit, onFan: () -> Unit, onDone:
             .drawBehind { drawLine(C.Line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) },
     ) {
         Row(
-            Modifier.fillMaxWidth().height(196.dp).padding(start = 12.dp, end = 12.dp, top = 22.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+            Modifier.fillMaxWidth().height(196.dp).padding(start = 8.dp, end = 8.dp, top = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            TrayButton("Write", "Write a new note", onWrite) {
+            TrayButton("Write", "Write a new note", onWrite, Modifier.weight(1f)) {
                 Box(Modifier.offset(2.dp, 8.dp).size(72.dp).background(C.Pad2, RoundedCornerShape(2.dp)))
                 Box(Modifier.offset(2.dp, 4.dp).size(72.dp).background(C.Pad1, RoundedCornerShape(2.dp)))
                 Box(
@@ -289,13 +297,24 @@ private fun Tray(doneCount: Int, onWrite: () -> Unit, onFan: () -> Unit, onDone:
                     contentAlignment = Alignment.Center,
                 ) { StrokeIcon(Paths.Plus, C.InkSoft, size = 28.dp, stroke = 2.2f) }
             }
-            TrayButton("Spread out", "Spread out the whole stack", onFan) {
+            // Looks like the mic widget on the home screen: the pad with a mic and a small plus.
+            TrayButton("Voice", "Dictate a new note", onDictate, Modifier.weight(1f)) {
+                Box(Modifier.offset(2.dp, 8.dp).size(72.dp).background(C.Pad2, RoundedCornerShape(2.dp)))
+                Box(Modifier.offset(2.dp, 4.dp).size(72.dp).background(C.Pad1, RoundedCornerShape(2.dp)))
+                Box(
+                    Modifier.offset(2.dp, 0.dp).size(72.dp).shadow(4.dp, RoundedCornerShape(2.dp)).background(C.Note, RoundedCornerShape(2.dp)),
+                ) {
+                    StrokeIcon(Paths.Mic, C.InkSoft, size = 28.dp, stroke = 2.1f, modifier = Modifier.align(Alignment.Center))
+                    StrokeIcon(Paths.Plus, C.InkSoft, size = 15.dp, stroke = 3f, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 9.dp, bottom = 9.dp))
+                }
+            }
+            TrayButton("Spread out", "Spread out the whole stack", onFan, Modifier.weight(1f)) {
                 Box(Modifier.offset(4.dp, 58.dp).size(68.dp, 22.dp).background(C.Pad3, RoundedCornerShape(2.dp)))
                 Box(Modifier.offset(4.dp, 40.dp).size(68.dp, 26.dp).shadow(3.dp, RoundedCornerShape(2.dp)).background(C.Pad2, RoundedCornerShape(2.dp)))
                 Box(Modifier.offset(4.dp, 22.dp).size(68.dp, 26.dp).shadow(3.dp, RoundedCornerShape(2.dp)).background(C.Pad1, RoundedCornerShape(2.dp)))
                 Box(Modifier.offset(4.dp, 4.dp).size(68.dp, 26.dp).shadow(3.dp, RoundedCornerShape(2.dp)).background(C.Note, RoundedCornerShape(2.dp)))
             }
-            TrayButton("Done pile", "Open the done pile, $doneCount tasks", onDone) {
+            TrayButton("Done pile", "Open the done pile, $doneCount tasks", onDone, Modifier.weight(1f)) {
                 Box(Modifier.offset(4.dp, 10.dp).rotate(7f).size(66.dp).background(C.Done3, RoundedCornerShape(2.dp)))
                 Box(Modifier.offset(4.dp, 8.dp).rotate(-5f).size(66.dp).background(C.Done2, RoundedCornerShape(2.dp)))
                 Box(
@@ -309,10 +328,9 @@ private fun Tray(doneCount: Int, onWrite: () -> Unit, onFan: () -> Unit, onDone:
 }
 
 @Composable
-private fun TrayButton(label: String, description: String, onClick: () -> Unit, art: @Composable () -> Unit) {
+private fun TrayButton(label: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, art: @Composable () -> Unit) {
     Column(
-        Modifier
-            .width(104.dp)
+        modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description },
@@ -320,6 +338,6 @@ private fun TrayButton(label: String, description: String, onClick: () -> Unit, 
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(76.dp, 82.dp)) { art() }
-        BasicText(label, style = ui(14, FontWeight.SemiBold, C.Text))
+        BasicText(label, style = ui(13, FontWeight.SemiBold, C.Text), maxLines = 1)
     }
 }

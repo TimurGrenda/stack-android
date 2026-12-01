@@ -456,6 +456,25 @@ class StackUiTest {
         assertEquals("Return the ladder to Marko", store.state.value.tasks.first().text)
     }
 
+    @Test fun theVoiceButtonOnTheDeskOpensANoteAndListens() {
+        launch()
+        shot("1c-desk-voice-button")
+        rule.onNodeWithContentDescription("Dictate a new note").performClick()
+        rule.waitForIdle()
+        assertEquals(true, voice.listening)
+        text("Listening… say the note").assertIsDisplayed()
+        // Notes have no length limit: a long dictation is kept whole.
+        val long = "call the plumber about the dripping tap in the upstairs bathroom and ask whether he can also look at the boiler pressure"
+        voice.say(long)
+        rule.waitForIdle()
+        shot("2e-long-dictated-note")
+        rule.onNodeWithContentDescription("Stop dictating").performClick()
+        text("Stick on top").performClick()
+        rule.waitForIdle()
+        assertEquals(long.replaceFirstChar { it.uppercaseChar() }, store.state.value.tasks.first().text)
+        shot("1d-desk-long-note")
+    }
+
     @Test fun theMicOnTheNoteAddsToWhatsWritten() {
         launch(Start(Tab.DESK, Overlay.WRITE, draft = "Oil the hinges"))
         rule.onNodeWithContentDescription("Dictate the note").performClick()

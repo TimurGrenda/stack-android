@@ -62,7 +62,7 @@ class RealInputTest {
     /**
      * Type into the note with the keyboard. A slow emulator reports the keyboard shown a moment
      * before it takes key presses, and drops what comes earlier; so while the note is still empty
-     * ("0 / 60"), type again. Once anything lands it never retypes, so text can't double.
+     * (its "One small thing…" hint still showing), type again. Once anything lands it never retypes, so text can't double.
      */
     private fun typeIntoEmptyNote(shellText: String, expected: String) {
         for (attempt in 1..4) {
@@ -72,7 +72,7 @@ class RealInputTest {
                 if (device.hasObject(By.text(expected))) return
                 Thread.sleep(250)
             }
-            if (!device.hasObject(By.text("0 / 60"))) break // something landed: don't retype
+            if (!device.hasObject(By.text("One small thing…"))) break // something landed: don't retype
         }
         assertTrue("typed text never appeared: $expected", device.hasObject(By.text(expected)))
     }
