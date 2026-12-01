@@ -257,9 +257,8 @@ fun DeskScreen(
                                         translationY = dy * density.density
                                         rotationZ = -1.5f + dx / 18f + tilt
                                         scaleX = hop; scaleY = hop
-                                        // The square shadow fades as the note balls up; the ball draws its own.
-                                        val flat = 1f - crumple
-                                        shadowElevation = 14.dp.toPx() * flat * flat * flat
+                                        // Square shadow only while the note lies flat; crumpling, it draws one in its own shape.
+                                        shadowElevation = if (crumple > 0f) 0f else 14.dp.toPx()
                                         shape = RoundedCornerShape(3.dp)
                                     }
                                     .crumple(creases) { crumple }
