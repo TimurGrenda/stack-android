@@ -168,11 +168,11 @@ class StackUiTest {
         // xhdpi: 2 px to the dp.
         screen.performTouchInput { down(start); moveBy(Offset(30f, 0f)); moveBy(Offset(60f, 40f)) }
         rule.waitForIdle()
-        shot("1c-crumpling")
+        shot("1e-crumpling")
         screen.performTouchInput { moveBy(Offset(-140f, -160f)); moveBy(Offset(-150f, -180f)) }
         rule.waitForIdle()
         text("Let go to toss it on the done pile").assertIsDisplayed()
-        shot("1d-crumpled")
+        shot("1f-crumpled")
         // Crinkles all the way, louder as it balls up.
         assertEquals(true, sounds.levels.size >= 2 && sounds.levels.zipWithNext().all { (a, b) -> b > a } && sounds.levels.last() > 0.5f)
         assertEquals(0f, crumpleFor(0f, 0f))

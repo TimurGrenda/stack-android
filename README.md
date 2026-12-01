@@ -35,7 +35,7 @@ TalkBack users get the same actions as custom accessibility actions on each note
 
 | Starting to crumple | Balled up, ready to throw | Smoothed out on the done pile |
 |---|---|---|
-| ![](screenshots/1c-crumpling.png) | ![](screenshots/1d-crumpled.png) | ![](screenshots/5-done.png) |
+| ![](screenshots/1e-crumpling.png) | ![](screenshots/1f-crumpled.png) | ![](screenshots/5-done.png) |
 
 The paper rustles as it crumples and whooshes when thrown. ⋮ → **Paper sounds** turns that off.
 The sounds play at media volume and stay quiet while the phone is on silent or vibrate. They're
