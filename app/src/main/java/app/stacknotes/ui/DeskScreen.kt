@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +131,8 @@ fun DeskScreen(
     val edit by rememberUpdatedState(onEdit)
     val top by rememberUpdatedState(list.firstOrNull())
     val sound by rememberUpdatedState(sounds)
-    val past = !flying && hypot(dx, dy) > THROW_AT
+    // Derived, so the screen recomposes only when the hint flips, not on every frame of a drag.
+    val past by remember { derivedStateOf { !flying && hypot(dx, dy) > THROW_AT } }
 
     /** Throw the note: it balls up the rest of the way and flies off along ([vx], [vy]) dp/s. */
     fun throwOff(vx: Float, vy: Float) = scope.launch {

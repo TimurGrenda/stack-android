@@ -4,13 +4,19 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
-import android.graphics.RectF
+import android.os.Build
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -241,71 +247,25 @@ private class CrumpleMesh(private val creases: Creases, val cols: Int = 36) {
 }
 
 /**
- * A soft shadow in the shape of the crumpled sheet: the mesh drawn black into a small bitmap,
- * blurred there, then stretched back under the note (the stretch softens it further).
- */
-private class MeshShadow(width: Int, height: Int) {
-    /** Room around the sheet for the blur to spread into, as a share of its size. */
-    private val pad = 0.25f
-    private val scale = 1f / 8f
-    private val w = ((width * (1 + 2 * pad)) * scale).toInt().coerceAtLeast(4)
-    private val h = ((height * (1 + 2 * pad)) * scale).toInt().coerceAtLeast(4)
-    private val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    private val canvas = android.graphics.Canvas(bitmap)
-    private val pixels = IntArray(w * h)
-    private val alpha = IntArray(w * h)
-    private val tmp = IntArray(w * h)
-    private val ink = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
-        colorFilter = PorterDuffColorFilter(android.graphics.Color.BLACK, PorterDuff.Mode.SRC_IN)
-    }
-    private val out = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val dst = RectF()
-    private val padX = width * pad
-    private val padY = height * pad
-
-    fun draw(target: android.graphics.Canvas, texture: Bitmap, mesh: CrumpleMesh, dx: Float, dy: Float, opacity: Float) {
-        bitmap.eraseColor(0)
-        canvas.save()
-        canvas.scale(scale, scale)
-        canvas.translate(padX, padY)
-        canvas.drawBitmapMesh(texture, mesh.cols, mesh.cols, mesh.verts, 0, null, 0, ink)
-        canvas.restore()
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        for (i in pixels.indices) alpha[i] = pixels[i] ushr 24
-        // Two box blurs each way: close enough to a gaussian.
-        repeat(2) { boxBlur(alpha, tmp, w, h, 1, 0); boxBlur(tmp, alpha, w, h, 0, 1) }
-        for (i in pixels.indices) pixels[i] = alpha[i] shl 24
-        bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
-        out.alpha = (opacity * 255).toInt().coerceIn(0, 255)
-        dst.set(-padX + dx, -padY + dy, w / scale - padX + dx, h / scale - padY + dy)
-        target.drawBitmap(bitmap, null, dst, out)
-    }
-
-    /** Radius-2 box blur along (sx, sy) from [src] into [dst]. */
-    private fun boxBlur(src: IntArray, dst: IntArray, w: Int, h: Int, sx: Int, sy: Int) {
-        val r = 2
-        for (y in 0 until h) for (x in 0 until w) {
-            var sum = 0
-            for (k in -r..r) {
-                val xx = (x + k * sx).coerceIn(0, w - 1)
-                val yy = (y + k * sy).coerceIn(0, h - 1)
-                sum += src[yy * w + xx]
-            }
-            dst[y * w + x] = sum / (2 * r + 1)
-        }
-    }
-}
-
-/**
  * Crumples whatever this draws by [level] (0 flat, 1 a ball), folding along [creases]. Flat, it draws
  * as usual; once crumpling starts it takes a picture of itself and folds that, over a soft shadow of
  * the folded shape. (Whoever lifts the note turns its square elevation shadow off at that point.)
+ *
+ * Every frame stays cheap on the main thread: the mesh is recomputed (a few thousand floats) and the
+ * rest is drawing the GPU does. The shadow is the same mesh drawn black into its own layer and
+ * blurred there by the GPU (Android 12+); older phones get a soft round shadow instead.
  */
 fun Modifier.crumple(creases: Creases, level: () -> Float): Modifier = drawWithCache {
     val mesh = CrumpleMesh(creases)
     val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    val shadow = MeshShadow(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+    val ink = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(android.graphics.Color.BLACK, PorterDuff.Mode.SRC_IN)
+    }
     val drop = 7.dp.toPx()
+    val blur = 9.dp.toPx()
+    val pad = (blur * 3f + drop).toInt()
+    val gpuBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val shadow = if (gpuBlur) obtainGraphicsLayer().apply { renderEffect = BlurEffect(blur, blur, TileMode.Decal) } else null
     var picture: Bitmap? = null
     onDrawWithContent {
         val c = level().coerceIn(0f, 1f)
@@ -320,11 +280,27 @@ fun Modifier.crumple(creases: Creases, level: () -> Float): Modifier = drawWithC
             picture = b
         }
         mesh.update(c, size.width, size.height)
-        drawIntoCanvas {
-            // Lifted off the pile, the shadow falls below; balled up, the ball sits a little closer to it.
-            shadow.draw(it.nativeCanvas, bmp, mesh, drop * 0.3f, drop * (1f - 0.3f * c), 0.42f + 0.1f * c)
-            it.nativeCanvas.drawBitmapMesh(bmp, mesh.cols, mesh.cols, mesh.verts, 0, mesh.colors, 0, paint)
+        // Lifted off the pile, the shadow falls below; balled up, the ball sits a little closer to it.
+        val sx = drop * 0.3f; val sy = drop * (1f - 0.3f * c)
+        if (shadow != null) {
+            shadow.record(IntSize(w + pad * 2, h + pad * 2)) {
+                drawIntoCanvas {
+                    it.nativeCanvas.translate(pad.toFloat(), pad.toFloat())
+                    it.nativeCanvas.drawBitmapMesh(bmp, mesh.cols, mesh.cols, mesh.verts, 0, null, 0, ink)
+                }
+            }
+            shadow.alpha = 0.42f + 0.1f * c
+            shadow.topLeft = IntOffset((sx - pad).toInt(), (sy - pad).toInt())
+            drawLayer(shadow)
+        } else {
+            val r = size.minDimension / 2f * Creases.shrinkAt(c)
+            val at = center + Offset(sx, sy)
+            drawCircle(
+                Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent), at, r * 1.2f),
+                radius = r * 1.2f, center = at,
+            )
         }
+        drawIntoCanvas { it.nativeCanvas.drawBitmapMesh(bmp, mesh.cols, mesh.cols, mesh.verts, 0, mesh.colors, 0, paint) }
     }
 }
 

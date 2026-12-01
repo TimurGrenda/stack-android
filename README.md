@@ -120,7 +120,14 @@ and keeps your notes.
 `.github/workflows/emulator.yml` runs the device tests in `app/src/androidTest` on an
 Android 14 emulator (Pixel 7 profile) on every push to `main`. They use the real on-screen keyboard,
 real swipes and holds, and pin both widgets to the real home screen. Each step saves a
-screenshot, and the whole run is screen-recorded. Results go to the `emulator-output`
+screenshot, and the whole run is screen-recorded.
+
+`FrameRateTest` drags the top note out until it's balled up and back, and throws it, while
+reading Android's frame metrics. It fails if the animation drops under 30 fps or the main
+thread's work per frame (input, animation, layout, recording the drawing) goes over 8 ms at
+the 90th percentile or 16 ms at the 99th. Every frame's timings are saved as
+`frame-times-*.txt` with the screenshots. The GPU's share isn't checked: the CI emulator draws
+in software, so its GPU times say nothing about a phone. Results go to the `emulator-output`
 artifact and to the `ci/emulator` branch.
 
 ## Build locally
