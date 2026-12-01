@@ -25,6 +25,8 @@ object C {
     val Ink = Color(0xFF2B2618)
     val InkSoft = Color(0xFF5C5230)
     val NoteBand = Color(0x0F3C2D00)
+    /** A note that's been crumpled and smoothed out: a touch duller than a fresh one. */
+    val NoteSmoothed = Color(0xFFF0DC80)
     val Under = listOf(Color(0xFFECD873), Color(0xFFE0CC6A), Color(0xFFD4C061), Color(0xFFC8B458))
     val Pad1 = Color(0xFFE8D570)
     val Pad2 = Color(0xFFD9C766)

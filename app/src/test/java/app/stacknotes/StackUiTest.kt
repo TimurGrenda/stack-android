@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import app.stacknotes.data.SampleData
 import app.stacknotes.model.Kind
 import app.stacknotes.ui.Overlay
+import app.stacknotes.ui.PaperSounds
+import app.stacknotes.ui.crumpleFor
 import app.stacknotes.ui.StackApp
 import app.stacknotes.ui.Start
 import app.stacknotes.ui.Tab
@@ -92,10 +94,20 @@ class StackUiTest {
         override fun syncNow() { syncs++ }
     }
 
+    /** Counts the sounds instead of playing them. */
+    private class FakeSounds : PaperSounds {
+        override var enabled by mutableStateOf(true)
+        val levels = mutableListOf<Float>()
+        var tosses = 0
+        override fun crumple(level: Float) { levels += level }
+        override fun toss() { tosses++ }
+    }
+
     private val voice = FakeVoice()
+    private val sounds = FakeSounds()
 
     private fun launch(start: Start = Start(), sync: FileSync? = null) {
-        rule.setContent { StackApp(store = store, start = start, now = { now }, sync = sync, voice = voice) }
+        rule.setContent { StackApp(store = store, start = start, now = { now }, sync = sync, voice = voice, sounds = sounds) }
         rule.waitForIdle()
     }
 
@@ -143,6 +155,59 @@ class StackUiTest {
         rule.waitForIdle()
         assertEquals("Hang the shelf", store.state.value.tasks.first().text)
         assertEquals("Buy wall anchors", store.state.value.doneTasks.first().text)
+    }
+
+    private fun noteCenter(): Offset =
+        rule.onNodeWithContentDescription("Top task: Buy wall anchors. 9 underneath").fetchSemanticsNode().boundsInRoot.center
+
+    @Test fun draggingTheTopNoteCrumplesItMoreTheFurtherItGoes() {
+        launch()
+        // Touches go to the screen, not the note: the note moves (and turns) under the finger.
+        val start = noteCenter()
+        val screen = rule.onRoot()
+        // xhdpi: 2 px to the dp.
+        screen.performTouchInput { down(start); moveBy(Offset(30f, 0f)); moveBy(Offset(60f, 40f)) }
+        rule.waitForIdle()
+        shot("1e-crumpling")
+        screen.performTouchInput { moveBy(Offset(-140f, -160f)); moveBy(Offset(-150f, -180f)) }
+        rule.waitForIdle()
+        text("Let go to toss it on the done pile").assertIsDisplayed()
+        shot("1f-crumpled")
+        // Crinkles all the way, louder as it balls up.
+        assertEquals(true, sounds.levels.size >= 2 && sounds.levels.zipWithNext().all { (a, b) -> b > a } && sounds.levels.last() > 0.5f)
+        assertEquals(0f, crumpleFor(0f, 0f))
+        assertEquals(1f, crumpleFor(300f, 0f))
+        // Bring it back and let go: it smooths out and stays on top.
+        screen.performTouchInput { moveTo(start); up() }
+        rule.mainClock.advanceTimeBy(1000)
+        rule.waitForIdle()
+        assertEquals("Buy wall anchors", store.state.value.tasks.first().text)
+        assertEquals(0, sounds.tosses)
+    }
+
+    @Test fun throwingTheTopNoteUpwardsFinishesItToo() {
+        launch()
+        val start = noteCenter()
+        rule.onRoot().performTouchInput {
+            down(start)
+            moveBy(Offset(-20f, -80f)); moveBy(Offset(-30f, -120f)); moveBy(Offset(-40f, -160f))
+            up()
+        }
+        rule.mainClock.advanceTimeBy(1000)
+        rule.waitForIdle()
+        assertEquals("Buy wall anchors", store.state.value.doneTasks.first().text)
+        assertEquals(1, sounds.tosses)
+    }
+
+    @Test fun paperSoundsCanBeTurnedOff() {
+        launch()
+        rule.onNodeWithContentDescription("More options").performClick()
+        text("Paper sounds").performClick()
+        rule.waitForIdle()
+        assertEquals(false, sounds.enabled)
+        text("Paper sounds").performClick()
+        rule.waitForIdle()
+        assertEquals(true, sounds.enabled)
     }
 
     @Test fun tuckUnder() {

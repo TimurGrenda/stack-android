@@ -35,7 +35,7 @@ private data class Gesture(val gesture: String, val action: String, val physical
 private val Rows = listOf(
     Gesture("TAP THE PAD", "Write a note", "Peel a fresh sticky off the pad", Paths.Plus, -2f),
     Gesture("TAP A NOTE", "Edit it, in place", "Rewrite the same sticky", Paths.Pencil, 2f),
-    Gesture("FLING SIDEWAYS", "Done: pop the top note", "Crumple it, toss it on the done pile", Paths.Fling, -1.5f),
+    Gesture("DRAG & THROW", "Done: pop the top note", "Crumple it up as you pull, then toss it anywhere", Paths.Fling, -1.5f),
     Gesture("HOLD THE TOP NOTE", "Lift it and drop it anywhere in the stack", "Pull it off and slide it into the pile", Paths.Lift, 1.5f),
     Gesture("HOLD & DRAG ANY NOTE", "Reorder; the list tightens so all notes fit", "Spread the pile across the desk", Paths.Grip, 2f),
     Gesture("DROP ON A ZONE", "Done or Throw away, from any depth", "Pull one from the middle and bin it", Paths.Trash, -2f),
