@@ -10,6 +10,11 @@ on:
     # Docs-only changes don't need a build.
     paths-ignore: ['**.md', 'screenshots/**', 'licenses/**']
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Run only these device tests (a class, e.g. app.stacknotes.FrameRateTest); empty for all'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -62,7 +67,7 @@ jobs:
           cores: 4
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./scripts/emulator-checks.sh
+          script: ONLY="${{ inputs.only }}" ./scripts/emulator-checks.sh
 
       - name: Upload results
         if: always()

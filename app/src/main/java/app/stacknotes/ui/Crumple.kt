@@ -253,7 +253,8 @@ private class CrumpleMesh(private val creases: Creases, val cols: Int = 36) {
  *
  * Every frame stays cheap on the main thread: the mesh is recomputed (a few thousand floats) and the
  * rest is drawing the GPU does. The shadow is the same mesh drawn black into its own layer and
- * blurred there by the GPU (Android 12+); older phones get a soft round shadow instead.
+ * blurred there by the GPU (Android 12+); older phones get a soft round shadow instead. The shadow
+ * layer is a quarter of the note's resolution, which a blur can't tell, so blurring it is 16x less work.
  */
 fun Modifier.crumple(creases: Creases, level: () -> Float): Modifier = drawWithCache {
     val mesh = CrumpleMesh(creases)
@@ -264,8 +265,11 @@ fun Modifier.crumple(creases: Creases, level: () -> Float): Modifier = drawWithC
     val drop = 7.dp.toPx()
     val blur = 9.dp.toPx()
     val pad = (blur * 3f + drop).toInt()
+    val shrink = 4
     val gpuBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val shadow = if (gpuBlur) obtainGraphicsLayer().apply { renderEffect = BlurEffect(blur, blur, TileMode.Decal) } else null
+    val shadow = if (gpuBlur) obtainGraphicsLayer().apply { renderEffect = BlurEffect(blur / shrink, blur / shrink, TileMode.Decal)
+        pivotOffset = Offset.Zero
+        scaleX = shrink.toFloat(); scaleY = shrink.toFloat() } else null
     var picture: Bitmap? = null
     onDrawWithContent {
         val c = level().coerceIn(0f, 1f)
@@ -283,8 +287,9 @@ fun Modifier.crumple(creases: Creases, level: () -> Float): Modifier = drawWithC
         // Lifted off the pile, the shadow falls below; balled up, the ball sits a little closer to it.
         val sx = drop * 0.3f; val sy = drop * (1f - 0.3f * c)
         if (shadow != null) {
-            shadow.record(IntSize(w + pad * 2, h + pad * 2)) {
+            shadow.record(IntSize((w + pad * 2) / shrink + 1, (h + pad * 2) / shrink + 1)) {
                 drawIntoCanvas {
+                    it.nativeCanvas.scale(1f / shrink, 1f / shrink)
                     it.nativeCanvas.translate(pad.toFloat(), pad.toFloat())
                     it.nativeCanvas.drawBitmapMesh(bmp, mesh.cols, mesh.cols, mesh.verts, 0, null, 0, ink)
                 }

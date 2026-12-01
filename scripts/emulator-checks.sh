@@ -22,7 +22,8 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell rm -f /sdcard/stop-recording /sdcard/run-*.mp4
 adb shell 'i=1; while [ ! -f /sdcard/stop-recording ] && [ $i -le 8 ]; do screenrecord --bit-rate 4000000 --time-limit 180 /sdcard/run-$i.mp4; i=$((i+1)); done' &
 
-./gradlew --no-daemon :app:connectedDebugAndroidTest
+# ONLY=<test class> runs just those tests (the workflow's "only" input), to save CI minutes.
+./gradlew --no-daemon :app:connectedDebugAndroidTest ${ONLY:+-Pandroid.testInstrumentationRunnerArguments.class=$ONLY}
 STATUS=$?
 
 adb shell touch /sdcard/stop-recording
@@ -32,6 +33,8 @@ for f in $(adb shell ls /sdcard/ | tr -d '\r' | grep '^run-.*\.mp4$'); do adb pu
 
 mkdir -p "$OUT/screenshots"
 find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} "$OUT/screenshots/" \; || true
+# Frame timings from FrameRateTest.
+find app/build/outputs/connected_android_test_additional_output -name '*.txt' -exec cp {} "$OUT/" \; || true
 cp -r app/build/reports/androidTests/connected "$OUT/report" 2>/dev/null || true
 adb logcat -d > "$OUT/logcat.txt" || true
 ls -la "$OUT" "$OUT/screenshots"
