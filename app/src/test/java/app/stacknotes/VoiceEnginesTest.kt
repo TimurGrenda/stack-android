@@ -11,6 +11,10 @@ import android.speech.RecognizerIntent
 import androidx.test.core.app.ApplicationProvider
 import app.stacknotes.ui.VoiceEngine
 import app.stacknotes.ui.VoiceEngines
+import app.stacknotes.ui.voiceErrorMessage
+import android.speech.SpeechRecognizer
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,10 +33,10 @@ class VoiceEnginesTest {
 
     @Test fun listsRecognitionServicesAndListeningScreens() {
         val marmalade = app("app.marmalade.stt", "Marmalade STT")
-        val service = ServiceInfo().apply { packageName = marmalade.packageName; name = "app.marmalade.stt.RecognitionService"; applicationInfo = marmalade; nonLocalizedLabel = "Marmalade STT" }
+        val service = ServiceInfo().apply { exported = true; packageName = marmalade.packageName; name = "app.marmalade.stt.RecognitionService"; applicationInfo = marmalade; nonLocalizedLabel = "Marmalade STT" }
         pm.addOrUpdateService(service)
         pm.addIntentFilterForService(ComponentName(service.packageName, service.name), IntentFilter(RecognitionService.SERVICE_INTERFACE))
-        val screen = ActivityInfo().apply { packageName = marmalade.packageName; name = "app.marmalade.stt.SpeakNow"; applicationInfo = marmalade; nonLocalizedLabel = "Speak now" }
+        val screen = ActivityInfo().apply { exported = true; packageName = marmalade.packageName; name = "app.marmalade.stt.SpeakNow"; applicationInfo = marmalade; nonLocalizedLabel = "Speak now" }
         pm.addOrUpdateActivity(screen)
         pm.addIntentFilterForActivity(ComponentName(screen.packageName, screen.name), IntentFilter(RecognizerIntent.ACTION_RECOGNIZE_SPEECH))
 
@@ -46,5 +50,29 @@ class VoiceEnginesTest {
 
     @Test fun withNothingInstalledOnlyTheDefault() {
         assertEquals(listOf(VoiceEngines.DEFAULT), VoiceEngines.list(ctx).map { it.id })
+    }
+
+    @Test fun leavesOutServicesStackCantReach() {
+        val locked = app("app.locked", "Locked")
+        val service = ServiceInfo().apply {
+            exported = true; permission = "app.locked.permission.BIND_SPEECH"
+            packageName = locked.packageName; name = "app.locked.Speech"; applicationInfo = locked; nonLocalizedLabel = "Locked"
+        }
+        pm.addOrUpdateService(service)
+        pm.addIntentFilterForService(ComponentName(service.packageName, service.name), IntentFilter(RecognitionService.SERVICE_INTERFACE))
+        val hidden = app("app.hidden", "Hidden")
+        val inner = ServiceInfo().apply { exported = false; packageName = hidden.packageName; name = "app.hidden.Speech"; applicationInfo = hidden; nonLocalizedLabel = "Hidden" }
+        pm.addOrUpdateService(inner)
+        pm.addIntentFilterForService(ComponentName(inner.packageName, inner.name), IntentFilter(RecognitionService.SERVICE_INTERFACE))
+
+        assertEquals(listOf(VoiceEngines.DEFAULT), VoiceEngines.list(ctx).map { it.id })
+    }
+
+    @Test fun anAppThatFailsToStartSaysSo() {
+        // ERROR_CLIENT used to be taken for "cancelled", so a failing app left the mic dark without a word.
+        val msg = voiceErrorMessage(SpeechRecognizer.ERROR_CLIENT, "Claude", stopping = false)
+        assertTrue(msg!!, msg.startsWith("Claude didn’t start listening"))
+        assertNull(voiceErrorMessage(SpeechRecognizer.ERROR_CLIENT, "Claude", stopping = true))
+        assertTrue(voiceErrorMessage(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, "Claude", false)!!.startsWith("Claude can’t use the microphone"))
     }
 }

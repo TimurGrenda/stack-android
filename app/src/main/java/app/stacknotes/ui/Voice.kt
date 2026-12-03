@@ -73,16 +73,27 @@ object VoiceEngines {
         val own = context.packageName
         val inApp = pm.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
             .mapNotNull { it.serviceInfo }
-            .filter { it.packageName != own }
+            .filter { it.packageName != own && it.exported && mayUse(context, it.permission) }
             .map { VoiceEngine(IN_APP + ComponentName(it.packageName, it.name).flattenToString(), it.loadLabel(pm).toString(), VoiceEngine.Kind.IN_APP) }
         val screens = pm.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0)
             .mapNotNull { it.activityInfo }
-            .filter { it.packageName != own }
+            .filter { it.packageName != own && it.exported && mayUse(context, it.permission) }
             .map { VoiceEngine(SCREEN + ComponentName(it.packageName, it.name).flattenToString(), it.loadLabel(pm).toString(), VoiceEngine.Kind.SCREEN) }
         val now = defaultService(context)?.let { cn -> inApp.firstOrNull { it.id == IN_APP + cn.flattenToString() }?.label }
         val default = VoiceEngine(DEFAULT, "Phone’s default", VoiceEngine.Kind.DEFAULT, now?.let { "Now $it" })
         return listOf(default) + inApp.sortedBy { it.label.lowercase() } + screens.sortedBy { it.label.lowercase() }
     }
+
+    /** An app can lock its service to callers holding a permission; Stack can't reach those. */
+    private fun mayUse(context: Context, permission: String?) =
+        permission == null || context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    /** The name of the app [id] dictates with, for messages; null for the phone's default. */
+    fun label(context: Context, id: String): String? = runCatching {
+        val pm = context.packageManager
+        inAppService(id)?.let { return@runCatching pm.getServiceInfo(it, 0).loadLabel(pm).toString() }
+        screen(id)?.let { pm.getActivityInfo(it, 0).loadLabel(pm).toString() }
+    }.getOrNull()
 
     /** The recognition service set in Android's voice input setting, if the phone lets apps read it. */
     private fun defaultService(context: Context): ComponentName? = runCatching {
@@ -94,6 +105,31 @@ object VoiceEngines {
 
     fun screen(id: String): ComponentName? =
         if (id.startsWith(SCREEN)) ComponentName.unflattenFromString(id.removePrefix(SCREEN)) else null
+}
+
+/**
+ * What to tell the person when a recogniser reports [error]. [app] is the chosen app's name (null
+ * for the phone's default); [stopping] is true once the person pressed Stop. Null means say nothing.
+ */
+fun voiceErrorMessage(error: Int, app: String?, stopping: Boolean): String? {
+    val who = app ?: "Voice typing"
+    return when (error) {
+        // Some recognisers answer Stop this way when nothing was said.
+        SpeechRecognizer.ERROR_CLIENT -> if (stopping) null
+            else "$who didn’t start listening (error $error). Pick another app in Voice input, or type the note."
+        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn’t catch that. Tap the mic to try again."
+        // Stack's own permission is checked before listening, so it's the other app that lacks it.
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+            if (app == null) "Stack can’t use the microphone, so type the note instead."
+            else "$app can’t use the microphone. Allow it for $app in the phone’s settings, or pick another app in Voice input."
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
+            "$who needs a connection right now. Type the note, try again, or pick an on-device app in Voice input."
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "$who is busy. Try again in a moment."
+        10 /* ERROR_TOO_MANY_REQUESTS */ -> "$who is getting too many requests. Try again in a moment."
+        11 /* ERROR_SERVER_DISCONNECTED */ -> "$who closed the connection (error $error). Tap the mic to try again, or pick another app in Voice input."
+        12, 13 /* ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE */ -> "$who can’t listen in this phone’s language. Pick another app in Voice input."
+        else -> "$who stopped (error $error). Tap the mic to try again."
+    }
 }
 
 /** Joins dictated words onto what the note already says. */
@@ -150,6 +186,8 @@ private class SpeechVoiceInput(private val context: Context) : VoiceInput {
     private var recognizerFor: ComponentName? = null
     private var pending: ((String) -> Unit)? = null
     private var pendingService: ComponentName? = null
+    /** The person pressed Stop on this listen. */
+    private var stopping = false
 
     private fun recognizeIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -214,6 +252,8 @@ private class SpeechVoiceInput(private val context: Context) : VoiceInput {
         val onWords = pending ?: return
         val r = recognizerFor(pendingService)
         if (r == null) { unavailable(); return }
+        // pendingService is set only when the chosen engine is an in-app one.
+        val app = pendingService?.let { VoiceEngines.label(context, engine) }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
             override fun onBeginningOfSpeech() = Unit
@@ -227,20 +267,15 @@ private class SpeechVoiceInput(private val context: Context) : VoiceInput {
                 done()
             }
             override fun onError(error: Int) {
+                // Already cancelled (the note was closed, or another app was picked): nothing to say.
+                if (!listening) return
+                val wasStopping = stopping
                 done()
-                message = when (error) {
-                    // Cancelled by us (Stop, or the note was closed): nothing to say.
-                    SpeechRecognizer.ERROR_CLIENT -> null
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn’t catch that. Tap the mic to try again."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Stack can’t use the microphone, so type the note instead."
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
-                        "Voice typing needs a connection right now. Type the note, try again, or pick an on-device app in Voice input."
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice typing is busy. Try again in a moment."
-                    else -> "Voice typing stopped. Tap the mic to try again."
-                }
+                message = voiceErrorMessage(error, app, wasStopping)
             }
         })
         listening = true
+        stopping = false
         level = 0f
         runCatching { r.startListening(recognizeIntent()) }.onFailure { done(); unavailable() }
     }
@@ -251,7 +286,7 @@ private class SpeechVoiceInput(private val context: Context) : VoiceInput {
     private fun done() { listening = false; level = 0f; pending = null }
 
     /** Stop listening and keep what was heard; the last words still arrive. */
-    override fun stop() { recognizer?.stopListening() }
+    override fun stop() { stopping = true; recognizer?.stopListening() }
 
     override fun cancel() {
         if (listening) recognizer?.cancel()
