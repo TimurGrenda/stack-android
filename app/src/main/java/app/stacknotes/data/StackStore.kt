@@ -21,7 +21,6 @@ interface StackStore {
     fun edit(kind: Kind, id: Long, text: String)
     fun deleteDone(kind: Kind, id: Long)
     fun clearAll()
-    fun restoreSamples()
 }
 
 /** An in-memory store for previews and tests. */
@@ -45,5 +44,4 @@ class MemoryStore(initial: StackState, private val clock: () -> Long = System::c
     override fun edit(kind: Kind, id: Long, text: String) = _state.update { StackOps.edit(it, kind, id, text) }
     override fun deleteDone(kind: Kind, id: Long) = _state.update { StackOps.deleteDone(it, kind, id) }
     override fun clearAll() { _state.value = StackState() }
-    override fun restoreSamples() { _state.value = SampleData.state(clock()) }
 }

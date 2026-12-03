@@ -41,7 +41,7 @@ The paper rustles as it crumples and whooshes when thrown. ⋮ → **Paper sound
 The sounds play at media volume and stay quiet while the phone is on silent or vibrate. They're
 synthesised by `scripts/make_sounds.py` (no recordings), into `app/src/main/res/raw/`.
 
-The ⋮ menu has the gesture map, **Voice input**, the **Sync file**, **Paper sounds**, a way to bring back the sample notes, and **Start fresh**.
+The ⋮ menu has the gesture map, **Voice input**, the **Sync file**, **Paper sounds** and **Erase all notes**, which asks before it deletes anything.
 
 ### Home-screen widgets
 

@@ -207,8 +207,7 @@ fun StackApp(
                 tab = tab,
                 onTab = { tab = it; overlay = null },
                 onHelp = { overlay = Overlay.HELP },
-                onRestore = { store.restoreSamples(); snack = null },
-                onClear = { confirm = Confirm.StartFresh },
+                onErase = { confirm = Confirm.EraseAll },
                 onSync = if (sync != null) ({ syncNotice = null; overlay = Overlay.SYNC }) else null,
                 onVoice = { overlay = Overlay.VOICE },
                 sounds = sounds,
@@ -337,10 +336,11 @@ fun StackApp(
                 onNo = { confirm = null },
                 onYes = { showSnack(store.remove(kind, c.id, toDone = false)); confirm = null; finishEdit() },
             )
-            Confirm.StartFresh -> ConfirmDialog(
-                title = "Start fresh?",
-                body = "This clears every task, project and done pile.",
-                noText = "Keep", yesText = "Clear everything",
+            Confirm.EraseAll -> ConfirmDialog(
+                title = "Erase all notes?",
+                body = "Every task, project and done pile will be deleted. This can’t be undone." +
+                    if (syncStatus.linked) " The notes in “${syncStatus.name}” will be erased too." else "",
+                noText = "Cancel", yesText = "Erase",
                 onNo = { confirm = null },
                 onYes = { store.clearAll(); snack = null; overlay = null; editId = null; confirm = null },
             )
@@ -371,8 +371,7 @@ private fun AppBar(
     tab: Tab,
     onTab: (Tab) -> Unit,
     onHelp: () -> Unit,
-    onRestore: () -> Unit,
-    onClear: () -> Unit,
+    onErase: () -> Unit,
     onSync: (() -> Unit)?,
     onVoice: () -> Unit,
     sounds: PaperSounds,
@@ -414,8 +413,7 @@ private fun AppBar(
                         stateDescription = if (sounds.enabled) "On" else "Off"
                     },
                 )
-                DropdownMenuItem(text = { Text("Bring back the sample notes", style = ui(15, color = C.Text)) }, onClick = { menu = false; onRestore() })
-                DropdownMenuItem(text = { Text("Start fresh…", style = ui(15, color = C.Trash)) }, onClick = { menu = false; onClear() })
+                DropdownMenuItem(text = { Text("Erase all notes…", style = ui(15, color = C.Trash)) }, onClick = { menu = false; onErase() })
             }
         }
     }

@@ -491,16 +491,34 @@ class StackUiTest {
         rule.onNodeWithText("Charge the drill").assertDoesNotExist()
     }
 
-    @Test fun startFreshAsksFirst() {
+    @Test fun eraseAsksFirst() {
         launch()
         rule.onNodeWithContentDescription("More options").performClick()
-        text("Start fresh…").performClick()
-        text("Start fresh?").assertIsDisplayed()
-        shot("7b-confirm-start-fresh")
-        text("Clear everything").performClick()
+        text("Erase all notes…").performClick()
+        text("Erase all notes?").assertIsDisplayed()
+        shot("7b-confirm-erase")
+        text("Erase").performClick()
         rule.waitForIdle()
         assertEquals(0, store.state.value.tasks.size)
         text("All clear").assertIsDisplayed()
+    }
+
+    @Test fun cancellingEraseKeepsEveryNote() {
+        launch()
+        val before = store.state.value
+        rule.onNodeWithContentDescription("More options").performClick()
+        text("Erase all notes…").performClick()
+        text("Cancel").performClick()
+        rule.waitForIdle()
+        text("Erase all notes?").assertDoesNotExist()
+        assertEquals(before, store.state.value)
+    }
+
+    @Test fun theMenuHasNoSampleNotesOption() {
+        launch()
+        rule.onNodeWithContentDescription("More options").performClick()
+        text("Erase all notes…").assertIsDisplayed()
+        rule.onNodeWithText("sample notes", substring = true).assertDoesNotExist()
     }
 
     // ---- Dictating ----

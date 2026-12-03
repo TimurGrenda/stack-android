@@ -3,7 +3,7 @@ package app.stacknotes.data
 import app.stacknotes.model.Note
 import app.stacknotes.model.StackState
 
-/** The notes from the design, so a fresh install has something to handle. "Start fresh" clears them. */
+/** The notes from the design, so a fresh install has something to handle. "Erase all notes" clears them. */
 object SampleData {
     private const val MIN = 60_000L
     private const val HOUR = 60 * MIN

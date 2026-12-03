@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 sealed interface Confirm {
     data class DeleteDone(val id: Long, val text: String) : Confirm
     data class ThrowEdit(val id: Long) : Confirm
-    data object StartFresh : Confirm
+    data object EraseAll : Confirm
     data object StopSync : Confirm
     data class UseFile(val uri: String, val name: String, val tasks: Int, val projects: Int) : Confirm
 }

@@ -208,7 +208,8 @@ class StackRepository internal constructor(
     override fun edit(kind: Kind, id: Long, text: String) = change { StackOps.edit(it, kind, id, text) }
     override fun deleteDone(kind: Kind, id: Long) = change { StackOps.deleteDone(it, kind, id) }
     override fun clearAll() = change { StackState() }
-    override fun restoreSamples() = change { SampleData.state(clock()) }
+    /** Puts the design's sample notes back. Not in the app's menu: the emulator tests start from them. */
+    fun restoreSamples() = change { SampleData.state(clock()) }
 
     companion object {
         @Volatile private var instance: StackRepository? = null
