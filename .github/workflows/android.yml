@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the version of an untagged build comes from the newest tag
 
       - uses: actions/setup-java@v4
         with:
@@ -30,15 +32,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # v0.2.0 -> versionName 0.2.0; other builds -> dev-<sha>. The run number is the
-      # versionCode, so a newer build always installs over an older one.
+      # Strict semver (see scripts/ci-version.sh): tag v0.2.0 -> 0.2.0, a tag that isn't
+      # semver fails the build; other builds -> e.g. 0.2.1-dev.57+abc1234. The run number is
+      # the versionCode, so a newer build always installs over an older one.
       - name: Version
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            name="${GITHUB_REF_NAME#v}"
-          else
-            name="dev-${GITHUB_SHA::7}"
-          fi
+          name=$(scripts/ci-version.sh "$GITHUB_REF" "$GITHUB_SHA" "${{ github.run_number }}")
+          echo "Version $name"
           echo "ORG_GRADLE_PROJECT_appVersionName=$name" >> "$GITHUB_ENV"
           echo "ORG_GRADLE_PROJECT_appVersionCode=${{ github.run_number }}" >> "$GITHUB_ENV"
           echo "APP_VERSION=$name" >> "$GITHUB_ENV"
@@ -71,9 +71,10 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk stack.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest stack.apk --prerelease --title "Latest build" \
-            --notes "Debug build of ${GITHUB_SHA::7}. Install stack.apk on your phone."
+            --notes "Debug build ${APP_VERSION}. Install stack.apk on your phone."
 
       # A numbered release for each v* tag, with notes listing the merged pull requests.
+      # A semver pre-release tag (v1.0.0-beta.1) becomes a GitHub pre-release.
       # If the release was already made on GitHub's site, just attach the APK to it.
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -84,6 +85,9 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
+          elif [[ "${APP_VERSION%%+*}" == *-* ]]; then  # a hyphen before any +build part
+            gh release create "$GITHUB_REF_NAME" "$apk" --title "Stack ${APP_VERSION}" \
+              --generate-notes --prerelease
           else
             gh release create "$GITHUB_REF_NAME" "$apk" --title "Stack ${APP_VERSION}" \
               --generate-notes --latest

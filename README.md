@@ -111,6 +111,12 @@ Every push to `main` runs the tests, builds a debug APK, and publishes it as the
 **latest** pre-release (Releases → Latest build → `stack.apk`). The same APK is also
 attached to each workflow run as `stack-debug-apk`.
 
+Numbered releases follow [semver](https://semver.org) strictly. To publish one, push a tag
+such as `v0.2.0` (or create it under Releases → Draft a new release): CI builds
+`stack-0.2.0.apk` and attaches it to release **v0.2.0** with notes listing the merged pull
+requests. A tag like `v1.0.0-beta.1` becomes a pre-release; a tag that isn't valid semver
+(`v0.01`, `v1.2`) fails the build. See AGENTS.md for when to bump which number.
+
 Open the APK on the phone and allow installs from that source. All builds are signed
 with the debug key in `app/debug.keystore`, so a new build installs over the old one
 and keeps your notes.
