@@ -14,8 +14,10 @@ android {
         applicationId = "app.stacknotes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes these: a v* tag sets the version name, the run number the version code,
+        // so every CI build installs over the one before it.
+        versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("appVersionName").orNull ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Device tests save screenshots through the test storage service; Gradle pulls them into
