@@ -275,7 +275,7 @@ fun DeskScreen(
                                         )
                                     },
                             ) {
-                                NoteFace(note.text, underLabel(n), scale)
+                                NoteFace(note.text, scale)
                             }
                         } else {
                             Column(
@@ -327,23 +327,17 @@ fun noteTextFit(text: String): Float = when {
     else -> 0.56f
 }
 
-/** The face of a sticky note: the glue band, the handwriting, and a footer. */
+/** The face of a sticky note: the glue band and the handwriting. */
 @Composable
-fun NoteFace(text: String, footer: String, scale: Float = 1f) {
+fun NoteFace(text: String, scale: Float = 1f) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height((34 * scale).dp).background(C.NoteBand))
         BasicText(
             text,
             style = hand(36 * scale * noteTextFit(text), C.Ink),
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = (26 * scale).dp, end = (26 * scale).dp, top = 4.dp),
+            modifier = Modifier.weight(1f).padding(start = (26 * scale).dp, end = (26 * scale).dp, top = 4.dp, bottom = (20 * scale).dp),
         )
-        Row(
-            Modifier.fillMaxWidth().padding(start = (26 * scale).dp, end = 20.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            BasicText(footer, style = ui(12, FontWeight.SemiBold, C.InkSoft))
-        }
     }
 }
 
